@@ -1,0 +1,11 @@
+node_modules
+dist
+.v
+.g
+.m
+public/data
+public/models
+public/litert
+public/demos/*.mp4
+__pycache__
+.vercel
