@@ -49,7 +49,7 @@ export class HeadModel {
     this.edges = new Uint16Array(e);
   }
   static async load(base = '/data/') {
-    const [m, b] = await Promise.all([fetch(base + 'head.json').then(r => r.json()), fetch(base + 'head.bin').then(r => r.arrayBuffer())]);
+    const [m, b] = await Promise.all([fetch(base + 'head.json?v=2').then(r => r.json()), fetch(base + 'head.bin?v=2').then(r => r.arrayBuffer())]);
     return new HeadModel(m, b);
   }
   /** Neutral shape for identity coefficients; optional per-vertex sculpt offsets. */
