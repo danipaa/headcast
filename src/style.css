@@ -48,3 +48,4 @@ h1,h2,.mark{font-family:"Mona Sans Variable",sans-serif;font-stretch:125%;color:
 @media(max-height:760px) and (min-width:820px){.try .demos button{aspect-ratio:1}.hello h1{font-size:44px}.hello>p{margin:12px 0 16px}.try{margin-top:16px}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
 @media(max-width:819px){.tools button:last-child{display:none}}
+.intro .boot{display:none}
