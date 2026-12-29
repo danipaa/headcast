@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react'; import { motion, AnimatePresence } from 'motion/react';
-export const spring = { type: 'spring', stiffness: 520, damping: 38, mass: .7 };
-/** Blender-style number slider: drag anywhere, double-click to type, arrow keys to nudge. */
+export const spring = { type: 'spring', stiffness: 460, damping: 34, mass: .8 };
+/** Number slider: drag anywhere, double-click to type, arrow keys to nudge. */
 export function Num({ label, value, min = 0, max = 1, step = .01, digits = 2, onStart, onChange, active, onFocus, reset }) {
   const el = useRef(), [edit, setEdit] = useState(null), d = useRef(null), clamp = v => Math.min(max, Math.max(min, v)), pct = Math.max(0, Math.min(1, (value - min) / (max - min))), zero = min < 0 ? -min / (max - min) : 0;
   const down = e => { if (edit !== null || e.button) return; d.current = { x: e.clientX, y: e.clientY, v: value, on: false, id: e.pointerId }; };

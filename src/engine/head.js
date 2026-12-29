@@ -32,6 +32,7 @@ export class HeadModel {
     this.nE = meta.expr.length; this.nI = meta.ident.length;
     this.exprIndex = Object.fromEntries(meta.expr.map((n, i) => [n, i]));
     this.nR = this.rv.length;
+    if (this.fIdx) { const at = new Int32Array(this.nV).fill(-1); this.fIdx.forEach((v, i) => (at[v] = i)); this.fine = { n: this.fScale.length, nv: this.fIdx.length, at, scale: this.fScale, basis: this.fDel }; }
     this.region = (n) => { const i = meta.regions.indexOf(n); return this.regions.subarray(i * this.nV, (i + 1) * this.nV); };
     // triangles over render vertices, plus triangle->quad material groups
     const nQ = this.quads.length / 4, t = new Uint16Array(nQ * 6), tv = new Uint16Array(nQ * 6);
@@ -73,6 +74,12 @@ export class HeadModel {
         const q = this.eIdx[i] * 3; v[q] += c * this.eDel[i * 3]; v[q + 1] += c * this.eDel[i * 3 + 1]; v[q + 2] += c * this.eDel[i * 3 + 2];
       }
     }
+    return v;
+  }
+  /** Fine expression detail beyond the 68 named shapes. */
+  addFine(v, d) {
+    const F = this.fine; if (!F || !d) return v;
+    for (let k = 0; k < F.n; k++) { const c = d[k] * F.scale[k]; if (!c) continue; for (let i = 0, o = k * F.nv * 3; i < F.nv; i++, o += 3) { const q = this.fIdx[i] * 3; v[q] += c * F.basis[o]; v[q + 1] += c * F.basis[o + 1]; v[q + 2] += c * F.basis[o + 2]; } }
     return v;
   }
   /** World matrices per joint as {R, t} applied to bind-pose points. */

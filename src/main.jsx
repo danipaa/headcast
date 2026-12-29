@@ -1,2 +1,2 @@
-import { createRoot } from 'react-dom/client'; import '@fontsource-variable/geist'; import '@fontsource-variable/bricolage-grotesque'; import './style.css'; import App from './ui/App.jsx';
+import { createRoot } from 'react-dom/client'; import '@fontsource-variable/geist'; import '@fontsource-variable/mona-sans/wdth.css'; import './style.css'; import App from './ui/App.jsx';
 createRoot(document.getElementById('root')).render(<App />);

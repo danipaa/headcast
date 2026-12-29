@@ -4,8 +4,7 @@ dist
 .g
 .m
 public/data
-public/models
+public/models/*.tflite
 public/litert
-public/demos/*.mp4
 __pycache__
 .vercel

@@ -27,11 +27,16 @@ E=o['expression_basis']; idx=[];d=[];off=[0]; es=np.abs(E).max((1,2))/32767
 for e,sc in zip(E,es):
     i=np.where(np.abs(e).max(1)>1.5e-5)[0]; idx.append(i); d.append(np.round(e[i]/sc)); off.append(off[-1]+len(i))
 add('eOff',np.array(off,'u4')); add('eIdx',np.concatenate(idx).astype('u2')); add('eDel',np.concatenate(d).astype('i2')); add('eScale',es.astype('f4'))
+# Fine expression: the part of the full 383-component GNM expression space that the 68 named shapes cannot reach,
+# reduced to its strongest directions and scaled to one standard deviation each.
+h=np.load(M+'/v4_0/gnm_head.npz'); fw=np.repeat(np.sqrt(G['skin_exterior']*(.15+.85*(G['hockey_mask']>.5))),3); Ef=h['expression_basis'].reshape(383,-1); X=E.reshape(68,-1); A=X*fw
+Q=Ef-np.linalg.solve(A@A.T+1e-9*np.eye(68),A@(Ef*fw).T).T@X; w2,U=np.linalg.eigh((Q*fw)@(Q*fw).T); U=U[:,::-1][:,:48]; U*=np.sign(U[np.abs(U).argmax(0),np.arange(48)]); F=(U.T@Q).reshape(48,-1,3)
+fi=np.where(np.abs(F).max((0,2))>4e-5)[0]; F=F[:,fi]; fs=np.abs(F).max((1,2))/127; add('fIdx',fi.astype('u2')); add('fDel',np.round(F/fs[:,None,None]).astype('i1')); add('fScale',fs.astype('f4')); print('fine verts',len(fi))
 I=o['vertex_identity_basis']; sc=np.abs(I).max((1,2))/127; add('iDel',np.round(I/sc[:,None,None]).astype('i1')); add('iScale',sc.astype('f4'))
 add('iJoint',o['joint_identity_basis'].astype('f4'))
 add('skin',np.round(o['skinning_weights'].T*255).astype('u1')); add('mirror',o['mirror_indices'].astype('u2'))
 lm=json.load(open(M+'/tflite/glr_head_small/metadata.json'))['signatures'][0]['tasks'][0]['landmarks']['landmark_indices']; add('lm',np.array(lm,'u2'))
-regs=['skin_exterior','irises','pupils','scleras','ears','upper_lip','lower_lip','mouth_sock','eye_sockets','hockey_mask','nose_region','forehead_region']
+regs=['skin_exterior','irises','pupils','scleras','ears','upper_lip','lower_lip','mouth_sock','eye_sockets','hockey_mask','nose_region','forehead_region']+[n for n in gn if n.endswith('_region') and n not in('nose_region','forehead_region')]+['teeth','tongue','gums','left','right']
 add('regions',np.stack([np.round(G[r]*255) for r in regs]).astype('u1'))
 open(out+'head.bin','wb').write(buf)
 json.dump(dict(arrays=man,groups=groups,regions=regs,expr=[str(x) for x in o['expression_names']],ident=[str(x) for x in o['identity_names']],nV=nV),open(out+'head.json','w'))

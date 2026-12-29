@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-export const useApp = create(() => ({ ready: false, boot: 0, splash: true, ws: 'Capture', shade: 'rendered', tex: true, wire: false, xray: false, grid: true, dots: false, camView: false, side: true, panel: true, op: null, busy: null, toast: null, search: false, keys: false,
-  take: null, frame: 0, playing: false, loop: true, speed: 1, boost: 1, falloff: 5, w: new Array(68).fill(0), id: new Array(126).fill(0), sel: 'jaw_drop',
-  hair: 'None', hairColor: '#2a1b12', hairLen: 1, hairVol: 1, eye: '#604028', pores: .35, rough: .52, light: 1, env: 1, spin: 0, rootMotion: false, anchor: true, sculpt: false, brush: 'grab', bRadius: .03, bStrength: .5, sym: true,
-  body: false, stance: 'Relaxed', shape: [0, 0, 0, 0, 0, 0], robot: false, char: null, live: false, rec: false, linkOn: false, hist: 0, redo: 0, hasTex: false, src: null, name: 'Head' }));
+export const COLORS = { 'GNM blue': '#2f7fc4', Periwinkle: '#6c82c8', Teal: '#2f9c93', Rose: '#c25f74', Graphite: '#4b5358', Porcelain: '#b9bec0' };
+export const useApp = create(() => ({ ready: false, splash: true, ws: 'Capture', shade: 'mesh', xray: false, grid: true, dots: false, camView: false, side: true, op: null, busy: null, toast: null, search: false, keys: false,
+  take: null, frame: 0, playing: false, loop: true, speed: 1, boost: 1, falloff: 5, w: new Array(68).fill(0), id: new Array(126).fill(0), sel: 'jaw_drop', layer: 0, scope: 'take', hover: null, tool: 'pose', mirror: false, idle: true,
+  color: '#2f7fc4', line: '#ffffff', lines: .6, bold: .7, neck: true, crease: 1, eye: '#465c68', light: 1, env: 1, spin: 0, rootMotion: false, anchor: true, sculpt: false, brush: 'grab', bRadius: .03, bStrength: .5, sym: true, every: false,
+  body: false, stance: 'Relaxed', shape: [0, 0, 0, 0, 0, 0], robot: false, char: null, live: false, rec: false, linkOn: false, hist: 0, redo: 0, src: null, name: 'Head' }));
 export const set = useApp.setState, get = useApp.getState;

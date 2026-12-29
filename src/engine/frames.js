@@ -1,0 +1,15 @@
+// Reads video frames in order. WebCodecs decodes a clip in one sweep; the <video> element is the fallback for formats it cannot open.
+import { Input, ALL_FORMATS, BlobSource, VideoSampleSink } from 'mediabunny';
+const ring = (w, h, n) => { const free = Array.from({ length: n }, () => new OffscreenCanvas(w, h)), wait = []; return { async take() { const c = free.pop() || await new Promise(r => wait.push(r)); return { c, free: () => { const q = wait.shift(); q ? q(c) : free.push(c); } }; } }; };
+const fit = (W, H, max) => { const k = Math.min(1, max / Math.max(W, H)); return [Math.round(W * k), Math.round(H * k)]; };
+export async function openFrames(file, { maxSide = 1280, maxSeconds = 40, slots = 10 } = {}) {
+  try {
+    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) }), tr = await input.getPrimaryVideoTrack(); if (!tr || !(await tr.canDecode())) throw 0; const start = await tr.getFirstTimestamp(), dur = Math.min(maxSeconds, await tr.computeDuration() - start), rate = (await tr.computePacketStats(120)).averagePacketRate || 30, W = await (tr.getDisplayWidth?.() ?? tr.displayWidth), H = await (tr.getDisplayHeight?.() ?? tr.displayHeight), [w, h] = fit(W, H, maxSide);
+    return { w, h, dur, rate, how: 'WebCodecs', async *read(fps) { const T = Math.max(1, Math.floor(dur * fps)), R = ring(w, h, slots), sink = new VideoSampleSink(tr), at = function* () { for (let t = 0; t < T; t++) yield start + (t + .25) / fps; }; let last = null; for await (const s of sink.samplesAtTimestamps(at())) { const q = await R.take(), g = q.c.getContext('2d'); if (s) { s.draw(g, 0, 0, w, h); s.close(); last = q.c; } else if (last) g.drawImage(last, 0, 0); yield q; } }, close() { input.dispose?.(); } };
+  } catch { return viaElement(file, { maxSide, maxSeconds, slots }); }
+}
+async function viaElement(file, { maxSide, maxSeconds, slots }) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file); await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error('This browser cannot play that video. Try an MP4 (H.264) or WebM file.')); setTimeout(() => j(new Error('The video took too long to open. Try a shorter MP4.')), 25000); });
+  if (!isFinite(v.duration)) { v.currentTime = 1e7; await new Promise(r => setTimeout(r, 400)); } const dur = Math.min(v.duration, maxSeconds), [w, h] = fit(v.videoWidth, v.videoHeight, maxSide);
+  return { w, h, dur, rate: 30, how: 'video element', async *read(fps) { const T = Math.max(1, Math.floor(dur * fps)), R = ring(w, h, slots); for (let t = 0; t < T; t++) { const tm = Math.min(v.duration - .001, (t + .5) / fps); if (Math.abs(v.currentTime - tm) > .0005) { v.currentTime = tm; await new Promise(r => { const d = () => { clearTimeout(z); r(); }, z = setTimeout(d, 2500); v.addEventListener('seeked', d, { once: true }); }); } const q = await R.take(); q.c.getContext('2d').drawImage(v, 0, 0, w, h); yield q; } }, close() { URL.revokeObjectURL(v.src); } };
+}
