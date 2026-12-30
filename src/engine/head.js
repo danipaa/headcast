@@ -48,8 +48,9 @@ export class HeadModel {
     }
     this.edges = new Uint16Array(e);
   }
-  static async load(base = '/data/') {
-    const [m, b, ao] = await Promise.all([fetch(base + 'head.json?v=2').then(r => r.json()), fetch(base + 'head.bin?v=2').then(r => r.arrayBuffer()), fetch('/head_ao.bin?v=1').then(r => r.arrayBuffer())]);
+  static async load(base = '/data/', tell) {
+    const big = async u => { const r = await fetch(u), all = 10470863; if (!r.ok) throw new Error('head ' + r.status); if (!r.body || !tell) return r.arrayBuffer(); const o = new Uint8Array(all), q = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await q.read(); if (done) break; if (n + value.length > all) throw new Error('head size'); o.set(value, n); n += value.length; tell(n / all); } if (n !== all) throw new Error('head size'); return o.buffer; };
+    const [m, b, ao] = await Promise.all([fetch(base + 'head.json?v=2').then(r => r.json()), big(base + 'head.bin?v=2').catch(() => fetch(base + 'head.bin?v=2').then(r => r.arrayBuffer())), fetch('/head_ao.bin?v=1').then(r => r.arrayBuffer())]);
     const h = new HeadModel(m, b); h.ao = new Uint8Array(ao); return h;
   }
   /** Neutral shape for identity coefficients; optional per-vertex sculpt offsets. */
