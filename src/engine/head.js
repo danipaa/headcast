@@ -79,7 +79,7 @@ export class HeadModel {
   /** Fine expression detail beyond the 68 named shapes. */
   addFine(v, d) {
     const F = this.fine; if (!F || !d) return v;
-    for (let k = 0; k < F.n; k++) { const c = d[k] * F.scale[k]; if (!c) continue; for (let i = 0, o = k * F.nv * 3; i < F.nv; i++, o += 3) { const q = this.fIdx[i] * 3; v[q] += c * F.basis[o]; v[q + 1] += c * F.basis[o + 1]; v[q + 2] += c * F.basis[o + 2]; } }
+    for (let k = 0; k < F.n; k++) { const c = d[k] * F.scale[k]; if (Math.abs(c) * 127 < 4e-5) continue; for (let i = 0, o = k * F.nv * 3; i < F.nv; i++, o += 3) { const q = this.fIdx[i] * 3; v[q] += c * F.basis[o]; v[q + 1] += c * F.basis[o + 1]; v[q + 2] += c * F.basis[o + 2]; } }
     return v;
   }
   /** World matrices per joint as {R, t} applied to bind-pose points. */

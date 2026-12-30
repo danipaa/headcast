@@ -5,20 +5,20 @@ const TW = 256, DW = 2048;
 const VERT = `precision highp float; precision highp int; precision highp sampler2D;
 in vec3 iId; in vec2 iUv; in vec3 iMeta; in vec3 iLink; uniform sampler2D uPos, uNrm, uCurve, uGuide; uniform mat4 uHead; uniform float uPx, uWidth, uFat, uTip, uKG, uLift, uTime, uWind; uniform int uK; out vec3 vP, vT; out vec4 vX; out float vCov; out float vLen;
 vec4 tx(sampler2D s, int i, int w) { return texelFetch(s, ivec2(i % w, i / w), 0); }
-vec3 vert3(sampler2D s) { return tx(s, int(iId.x + .5), ${TW}).xyz * (1. - iUv.x - iUv.y) + tx(s, int(iId.y + .5), ${TW}).xyz * iUv.x + tx(s, int(iId.z + .5), ${TW}).xyz * iUv.y; }
+vec3 e0, e1; vec3 vert3(sampler2D s) { e0 = tx(s, int(iId.x + .5), ${TW}).xyz; e1 = tx(s, int(iId.y + .5), ${TW}).xyz; return e0 * (1. - iUv.x - iUv.y) + e1 * iUv.x + tx(s, int(iId.z + .5), ${TW}).xyz * iUv.y; }
 #ifdef HEAD
-vec3 off(int g, float t) { float f = t * (uKG - 1.), i = min(floor(f), uKG - 2.); int b = g * int(uKG) + int(i); return mix(tx(uGuide, b, 512).xyz, tx(uGuide, b + 1, 512).xyz, f - i); }
-vec4 pt(int k, vec3 corr) { vec4 c = tx(uCurve, gl_InstanceID * uK + k, ${DW}); float t = float(k) / float(uK - 1); vec3 d = mix(off(int(iLink.x + .5), t), off(int(iLink.y + .5), t), iLink.z); vec3 p = (uHead * vec4(c.xyz, 1.)).xyz + d + corr * exp(-t * iMeta.z / 30.); return vec4(p, c.w); }
+vec3 dv; vec3 off(int g, float t) { float f = t * (uKG - 1.), i = min(floor(f), uKG - 2.); int b = g * int(uKG) + int(i); vec3 p = tx(uGuide, b, 512).xyz, q = tx(uGuide, b + 1, 512).xyz; dv = (q - p) * (uKG - 1.); return mix(p, q, f - i); }
 #endif
 void main() { int k = int(position.x + .5); float t = position.x / float(uK - 1);
 #ifdef HEAD
-  vec3 corr = vert3(uPos) - (uHead * vec4(tx(uCurve, gl_InstanceID * uK, ${DW}).xyz, 1.)).xyz - mix(off(int(iLink.x + .5), 0.), off(int(iLink.y + .5), 0.), iLink.z); vec4 c = pt(k, corr), a = pt(max(k - 1, 0), corr), b = pt(min(k + 1, uK - 1), corr);
+  int g0 = int(iLink.x + .5), g1 = int(iLink.y + .5), o = gl_InstanceID * uK, ka = max(k - 1, 0), kb = min(k + 1, uK - 1); vec3 corr = vert3(uPos) - (uHead * vec4(tx(uCurve, o, ${DW}).xyz, 1.)).xyz - mix(tx(uGuide, g0 * int(uKG), 512).xyz, tx(uGuide, g1 * int(uKG), 512).xyz, iLink.z);
+  vec4 c = tx(uCurve, o + k, ${DW}); vec3 d0 = off(g0, t), v0 = dv, d1 = off(g1, t); vec3 a = vec3(0.), b = mat3(uHead) * (tx(uCurve, o + kb, ${DW}).xyz - tx(uCurve, o + ka, ${DW}).xyz) + mix(v0, dv, iLink.z) * (float(kb - ka) / float(uK - 1)); c.xyz = (uHead * vec4(c.xyz, 1.)).xyz + mix(d0, d1, iLink.z) + corr * exp(-t * iMeta.z / 30.);
 #else
-  vec3 R = vert3(uPos), N = normalize(vert3(uNrm)), X = tx(uPos, int(iId.y + .5), ${TW}).xyz - tx(uPos, int(iId.x + .5), ${TW}).xyz; X = normalize(X - N * dot(X, N)); mat3 F = mat3(X, cross(N, X), N);
+  vec3 R = vert3(uPos), X = e1 - e0, N = normalize(vert3(uNrm)); X = normalize(X - N * dot(X, N)); mat3 F = mat3(X, cross(N, X), N);
   #define PT(i) tx(uCurve, gl_InstanceID * uK + (i), ${DW})
-  vec4 c = PT(k), a = PT(max(k - 1, 0)), b = PT(min(k + 1, uK - 1)); c.xyz = R + F * (c.xyz * uLift); a.xyz = R + F * (a.xyz * uLift); b.xyz = R + F * (b.xyz * uLift);
+  vec4 c = PT(k); vec3 a = vec3(0.), b = F * (PT(min(k + 1, uK - 1)).xyz - PT(max(k - 1, 0)).xyz); c.xyz = R + F * (c.xyz * uLift);
 #endif
-  vec3 T = b.xyz - a.xyz; T = dot(T, T) < 1e-14 ? vec3(0., 1., 0.) : normalize(T); vec4 mv = modelViewMatrix * vec4(c.xyz, 1.); vec3 tv = normalize((modelViewMatrix * vec4(T, 0.)).xyz);
+  vec3 T = b - a; T = dot(T, T) < 1e-14 ? vec3(0., 1., 0.) : normalize(T); vec4 mv = modelViewMatrix * vec4(c.xyz, 1.); vec3 tv = normalize((modelViewMatrix * vec4(T, 0.)).xyz);
   float w = uWidth * (.8 + .4 * iMeta.y) * mix(1., uTip, smoothstep(.45, 1., t));
 #ifdef DEPTHONLY
   vec3 s = normalize(cross(tv, vec3(0., 0., 1.)) + 1e-6); w = max(w * uFat, .00038); vCov = 1.;
