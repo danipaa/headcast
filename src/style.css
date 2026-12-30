@@ -53,3 +53,5 @@ h1,h2,.mark{font-family:"Mona Sans Variable",sans-serif;font-stretch:125%;color:
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
 
 .intro .boot{display:none}
+
+.chips button.on{background:rgba(79,240,200,.16);box-shadow:inset 0 0 0 1px var(--hot);color:#d9fff5}

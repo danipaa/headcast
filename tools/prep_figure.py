@@ -73,8 +73,8 @@ for f in RQ:
 A2 = np.zeros((n, 8), int)
 for i, l in enumerate(A_): l = sorted(set(l)) or [i]; A2[i] = (l * 8)[:8]
 sm = R.copy()
-for _ in range(60): sm = sm * .4 + sm[A2].mean(1) * .6
-hang = np.clip(((sm - R) * nv[order]).sum(1), 0, .03); 
+for _ in range(220): sm = sm * .4 + sm[A2].mean(1) * .6
+hang = np.clip(((sm - R) * nv[order]).sum(1), 0, .042); 
 for _ in range(6): hang = hang * .4 + hang[A2].mean(1) * .6
 add('hang', hang.astype('f4')); red = np.zeros(n)
 for S in ('left', 'right'):
