@@ -1,4 +1,4 @@
-export const HAIRS = { None: 'none', Buzz: 'buzz', Crop: 'crop', 'Side part': 'part', Curls: 'curls', 'Long waves': 'long' };
+export const HAIRS = { None: 'none', Buzz: 'buzz', Crop: 'crop', 'French crop': 'fringe', 'Side part': 'part', Quiff: 'quiff', 'Slicked back': 'slick', Receding: 'receding', Mohawk: 'mohawk', Curls: 'curls', 'Short coils': 'coils', Afro: 'afro', Locs: 'locs', Shag: 'shag', Bob: 'bob', Fringe: 'bangs', Ponytail: 'pony', 'Long straight': 'straight', 'Long waves': 'long' };
 export const HAIR = { style: 'none', length: 1, volume: 1, curl: 1, mess: 1, density: 1, thick: 1, move: 1, wind: .15, brows: 0, browThick: 1, browLen: 1, lashes: 0, lashLen: 1, stache: 0, stacheLen: 8, beard: 0, beardLen: 6, beardStyle: 'full', color: '#2a1a12', beardColor: '#2a1a12', browColor: '#2a1a12', grey: 0, shine: 1, seed: 3 };
 export const BEARDS = [['full', 'Full'], ['chin', 'Goatee'], ['line', 'Jawline']];
 export const HCOL = { Black: '#0d0907', Espresso: '#21140d', Brown: '#3d2516', Chestnut: '#5b3118', Auburn: '#6d2a13', Ginger: '#a4501f', Honey: '#80613f', Blonde: '#a88c66', Platinum: '#cfc2ab', Grey: '#8b8784', White: '#d9d6d1' };
