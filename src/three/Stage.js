@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { rodrigues, mul3, matToAxis } from '../engine/head.js';
 import { toArkit, matchMorphs } from '../engine/names.js';
-import { Surface } from './surface.js'; import { Poser, mirrorName } from './poser.js'; import { Blockhead } from './blockhead.js'; import { Skin } from '../skin/skin.js'; import { Hair } from '../hair/hair.js'; import { Lens } from './lens.js';
+import { Surface } from './surface.js'; import { Poser, mirrorName } from './poser.js'; import { Blockhead } from './blockhead.js'; import { Skin } from '../skin/skin.js'; import { Hair } from '../hair/hair.js'; import { Lens } from './lens.js'; import { studio, KEYS } from './studio.js';
 
 const LIFT = -.0645, v3 = new THREE.Vector3(), clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 const FULL = 'varying vec2 vU; varying vec3 vW; void main() { vU = uv; vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
@@ -14,7 +14,7 @@ export class Stage {
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; el.appendChild(r.domElement); r.domElement.style.touchAction = 'none';
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(26, 1, .01, 60); this.cam.position.set(.42, .3, 1.35);
     const c = this.ctl = new OrbitControls(this.cam, r.domElement); c.enableDamping = true; c.dampingFactor = .08; c.target.set(0, .18, 0); c.minDistance = .15; c.maxDistance = 7; c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
-    const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), .05).texture;
+    const pm = new THREE.PMREMGenerator(r); this.envs = { plain: pm.fromScene(new RoomEnvironment(), .05).texture }; this.scene.environment = this.envs.plain;
     const L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); return l; };
     this.lights = new THREE.Group(); this.key = L('#fff6ea', 2.5, -.9, 1.45, 1.7); this.fill = L('#9fc6ff', .5, 1.7, .4, 1.1); this.rim = L('#dffcff', 2.1, 1.35, .95, -1.5); this.rim2 = L('#4ff0c8', 1.1, -1.5, .5, -1.2); this.lights.add(this.key, this.fill, this.rim, this.rim2); this.scene.add(this.lights);
     this.key.castShadow = true; const q = mobile ? 1024 : 2048; this.key.shadow.mapSize.set(q, q); Object.assign(this.key.shadow.camera, { left: -.3, right: .3, top: .42, bottom: -.2, near: .5, far: 4 }); this.key.shadow.bias = -.0005; this.key.shadow.normalBias = .0025; this.key.shadow.radius = 7;
@@ -85,8 +85,8 @@ void main() { float r = length(vW.xz), k = max(ln(vW.x * 10., .5), ln(vW.z * 10.
   applyLines() { const u = this.sf.u, s = this.vis, on = s !== 'clay', wire = s === 'wire'; u.uThin.value = on ? (wire ? .55 : .62 * (this.lines ?? .6)) : 0; u.uBold.value = on ? (wire ? 1 : this.bold ?? .8) : 0; u.uWire.value = wire ? 1 : 0; u.uFade.value = this.neck !== false && !this.body ? 1 : 0; }
   /** Put one surface on the head, with its own lamps. Cheap enough to do twice in a frame. */
   wear(s) {
-    if (this.worn === s) return; this.worn = s; const real = s === 'real', o = this.opt, l = o.light ?? 1, P = real ? [2.9, .3, 1.15, .4, .32] : [1.9, .28, 2.4, 1.3, .2]; this.applyMat(); this.mesh.castShadow = s !== 'wire'; this.applyLines();
-    [this.key, this.fill, this.rim, this.rim2].forEach((x, i) => (x.intensity = P[i] * l)); this.key.color.set(real ? '#fff1e2' : '#fff6ea'); this.rim.color.set(real ? '#f4f7ff' : '#dffcff'); this.rim2.color.set(real ? '#ffe6d2' : '#4ff0c8'); this.scene.environmentIntensity = P[4] * (o.env ?? 1); this.sf.u.uRim.value = real ? 0 : .55; this.hair?.show(real && this.skin?.bound);
+    if (this.worn === s) return; this.worn = s; const real = s === 'real', o = this.opt, l = o.light ?? 1, S = real && (KEYS[o.studio] || KEYS.Studio), P = real ? [S.k, S.f, 1.1 * S.r[0], S.r[1], S.env] : [1.9, .28, 2.4, 1.3, .2]; this.key.position.set(...(real ? S.key : [-.9, 1.45, 1.7])); this.scene.environment = real ? this.envs[o.studio || 'Studio'] ||= studio(this.r, o.studio || 'Studio') : this.envs.plain; this.applyMat(); this.mesh.castShadow = s !== 'wire'; this.applyLines();
+    [this.key, this.fill, this.rim, this.rim2].forEach((x, i) => (x.intensity = P[i] * l)); this.key.color.set(real ? S.c : '#fff6ea'); this.rim.color.set(real ? S.rim[0] : '#dffcff'); this.rim2.color.set(real ? S.rim[1] : '#4ff0c8'); this.scene.environmentIntensity = P[4] * (o.env ?? 1); this.scene.environmentRotation.y = real ? o.spin ?? 0 : 0; this.sf.u.uRim.value = real ? 0 : .55; this.hair?.show(real && this.skin?.bound);
   }
   setShade(s, o = {}) {
     const was = this.shade, L = this.lens; this.opt = o; if (s === 'real') this.real();

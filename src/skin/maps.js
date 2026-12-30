@@ -2,11 +2,9 @@
 // millimetre space, steered by a small set of numbers and an optional low-resolution pigment field read from a photo.
 import * as THREE from 'three';
 
-export const SKIN = { tone: .42, blood: .55, yellow: .4, flush: .5, circles: .35, mottle: .5, veins: .25, freckles: .12, moles: .25, spots: .12, pores: .55, bumps: .5, oil: .45, age: .22, lips: .55, chap: .4, shadow: 0, stache: 0, soft: 1, wrinkle: 1, fuzz: .5, seed: 7, field: 1 };
+export const SKIN = { tone: .38, blood: .56, yellow: .3, flush: .55, circles: .35, mottle: .5, veins: .25, freckles: .12, moles: .25, spots: .12, pores: .55, bumps: .5, oil: .45, age: .22, lips: .55, chap: .4, shadow: 0, stache: 0, soft: 1, wrinkle: 1, fuzz: .5, seed: 7, field: 1 };
 export const TONES = { Porcelain: { tone: .1, blood: .5, yellow: .25 }, Fair: { tone: .3, blood: .58, yellow: .38 }, Light: { tone: .52, blood: .55, yellow: .5 }, Olive: { tone: .85, blood: .5, yellow: .7 }, Tan: { tone: 1.15, blood: .55, yellow: .55 }, Brown: { tone: 1.75, blood: .6, yellow: .5 }, Deep: { tone: 2.6, blood: .7, yellow: .35 } };
-/** Two-pigment skin colour (linear), the same formula the shader uses. */
-export const S0 = [.80, .62, .53], SM = [.62, .84, 1.0], SH = [.06, .55, .45], SY = [.02, .07, .5];
-export const skinRGB = (m, h, y) => S0.map((s, i) => s * Math.exp(-(m * SM[i] + h * SH[i] + y * SY[i])));
+import { skinRGB, tintTex, TINT } from './tint.js'; export { skinRGB };
 
 const NOISE = `
 uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
@@ -15,6 +13,8 @@ float vn(vec3 p) { vec3 i = floor(p), f = p - i; vec3 u = f * f * f * (f * (f * 
   #define H(o) h3(q + ivec3(o)).x
   return mix(mix(mix(H(e.xxx), H(e.yxx), u.x), mix(H(e.xyx), H(e.yyx), u.x), u.y), mix(mix(H(e.xxy), H(e.yxy), u.x), mix(H(e.xyy), H(e.yyy), u.x), u.y), u.z) * 2. - 1.; }
 float fbm(vec3 p) { return vn(p) * .55 + vn(p * 2.13 + 7.1) * .28 + vn(p * 4.41 + 3.7) * .17; }
+/** Skin cells: small rounded domes that touch, with V grooves between them (after kubbe.wgsl in Nobody, MIT). x: 1 on top, under .1 in the pits; y: random per cell. */
+vec2 dome(vec3 p) { ivec3 q = ivec3(floor(p)); vec3 f = fract(p); float s = 1e-9, z = 0.; for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec3 o = ivec3(i, j, k); vec3 r = h3(q + o), d = vec3(o) + .08 + .84 * r - f; float w = exp(-5.5 * (dot(d, d) - .22 * fract(r.z * 17.3))); s += w; z += w * fract(r.x * 61.7); } return vec2(1. + .4 * log(s), z / s); }
 /** F1, F2, and the nearest cell's random values. */
 vec2 wor(vec3 p, out vec3 id, out vec3 dv) { ivec3 q = ivec3(floor(p)); vec3 f = fract(p); vec2 F = vec2(9.); for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec3 o = ivec3(i, j, k); vec3 r = h3(q + o), d = vec3(o) + r - f; float l = dot(d, d); if (l < F.x) { F.y = F.x; F.x = l; id = r; dv = d; } else if (l < F.y) F.y = l; } id = h3(q + ivec3(id * 91.)); return sqrt(F); }`;
 
@@ -50,7 +50,7 @@ void creases(vec3 P, vec3 n, out vec4 a, out vec4 b) { float X = abs(P.x), y = P
 
 const VERT = `in float aLip; in vec3 aN; uniform vec4 uTile; out vec3 vP, vN; out vec2 vT; out float vLip; void main() { vP = position * 1000.; vN = aN; vT = uv; vLip = aLip; vec2 p = (uv - uTile.xy) / uTile.zw; gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
 const UNI = Object.keys(SKIN).filter(k => k !== 'seed').map(k => `u_${k}`).join(', ');
-const HEAD = `precision highp float; precision highp int; uniform float uSeed, uFine; uniform float ${UNI}; uniform sampler2D uField, uSpots; uniform float uSpotN; in vec3 vP, vN; in vec2 vT; in float vLip;` + NOISE + ANATOMY;
+const HEAD = `precision highp float; precision highp int; uniform float uSeed, uFine; uniform float ${UNI}; uniform sampler2D uField, uSpots; ${TINT} uniform float uSpotN; in vec3 vP, vN; in vec2 vT; in float vLip;` + NOISE + ANATOMY;
 
 /** Pass 1: pigment and height. */
 const GROW = HEAD + `
@@ -66,24 +66,24 @@ void main() {
   float dens = mix(.62, .92, clamp(z.nose + z.fore * .35, 0., 1.)); vec3 pp = Q * dens; pp += vec3(vn(Q * .5), vn(Q * .5 + 9.), vn(Q * .5 + 17.)) * .3; vec2 W = wor(pp, id, dv);
   float pr = max(mix(.2, .38, id.x) * mix(.85, 1.2, z.nose + z.cheek * .5), .125 / uFine), pd = length(dv * vec3(1.15, .8, 1.)) / pr; float pore = exp(-pd * pd * 1.4) * smoothstep(.05, .6, id.y + zone * .45); float poreD = pore * zone * u_pores; hgt -= poreD * mix(.06, .15, id.z);
   vec3 id2, dv2; vec3 mp = Q * vec3(1.35, 1.7, 1.35) + J * 3.; mp.xy = mat2(.86, -.5, .5, .86) * mp.xy; vec2 M = wor(mp, id2, dv2); float net = smoothstep(.0, .34, M.y - M.x); hgt += (net - .7) * .026 * min(1., uFine * 2.2) * mask * (.55 + .45 * u_pores) * (1. - .4 * z.nose); // fine criss-cross relief
-  mp = Q * vec3(2.6, 3.1, 2.6); mp.xy = mat2(.7, .71, -.71, .7) * mp.xy; vec2 M2 = wor(mp + 40., id2, dv2); hgt += (smoothstep(0., .4, M2.y - M2.x) - .6) * .011 * smoothstep(.55, 1., uFine) * (1. - .5 * z.nose) * skin;
+  vec2 dm = vec2(.6, .5); if (uFine > .3) { float ds = mix(.54, .7, z.cheek * .5 + z.neck); vec3 e = vec3(1.18, .86, 1.); dm = dome(Q * e / ds + J); } float dd = (dm.x - .55) * smoothstep(.28, .8, uFine), deep = .6 + .55 * vn(Q * .42 + 3.) + .3 * z.fore - .25 * z.nose; hgt += dd * .052 * max(.15, deep) * (.55 + .45 * u_pores) * skin * (1. - .55 * z.lid); // cells
   float lx = P.x + vn(vec3(P.x * .3, P.y * .12, 1.)) * 1.7 + vn(vec3(P.x * .9, P.y * .35, 4.)) * .5; float cr = 1. - abs(vn(vec3(lx * .82, P.y * .07, 6.))); float cr2 = 1. - abs(vn(vec3(lx * 1.9, P.y * .16, 16.))); float lh = -pow(cr, 5.) * .13 - pow(cr2, 4.) * .06; lh += vn(P * vec3(1.6, 2.1, 1.6)) * .02; hgt += lh * lip * (.45 + u_chap * .9); hgt += smoothstep(.0, .5, lipSoft) * smoothstep(1., .5, lipSoft) * .13;
   vec4 wa, wb; creases(Q, n, wa, wb); vec4 aw = vec4(.42, .4, .5, .12) * u_age * u_age * 1.5 + .025, bw = vec4(.42, .55, .12, .22) * u_age + vec4(.09, .16, .03, .03); float old = dot(wa, aw) + dot(wb, bw); hgt += old;
   float nl = Q.y + .22 * abs(Q.x) + vn(P * .05) * 4.; hgt += (fold(nl - 178., 1.1) * .4 + fold(nl - 163., 1.2) * .5 + fold(nl - 149., 1.) * .3) * z.neck * smoothstep(20., 50., P.z) * (.2 + u_age * .9);
   /* ---- pigment ---- */
   float blot = fbm(Q * .075 + 3.) * .5 + fbm(Q * .19 + 8.) * .35 + vn(Q * .62 + 13.) * .22; float fine = vn(Q * 1.7) * .5 + vn(Q * 3.3) * .3;
   float m = u_tone, h = u_blood, y = u_yellow; float md = .25 + .3 * min(u_tone, 1.6), fl = u_flush / (1. + max(0., u_tone - 1.) * .55);
-  h += fl * (z.cheek * .42 + z.nose * .46 + z.ear * .5 + z.chin * .2 - z.fore * .1 + z.under * .1 - z.neck * .06) + z.lid * .16; y += z.fore * .12 + z.neck * .1 - z.cheek * .08; m += z.fore * .05 * u_tone - z.neck * .02 + z.lid * .06 * u_tone;
-  h += (blot * .34 + fine * .07) * u_mottle * (.55 + fl * .9); m += (fbm(Q * .11 + 21.) * .3 + fbm(Q * .34 + 25.) * .22 + fine * .06) * u_mottle * md;
+  h += 1.35 * fl * (z.cheek * .42 + z.nose * .5 + z.ear * .5 + z.chin * .22 - z.fore * .1 + z.under * .1 - z.neck * .06) + z.lid * .16; y += z.fore * .12 + z.neck * .1 - z.cheek * .08; m += z.fore * .05 * u_tone - z.neck * .02 + z.lid * .06 * u_tone;
+  h += (blot * .46 + fine * .1) * u_mottle * (.55 + fl * .9); m += (fbm(Q * .11 + 21.) * .3 + fbm(Q * .34 + 25.) * .22 + fine * .06) * u_mottle * md;
   float body = z.face * (1. - z.scalp); float cap = pow(1. - abs(vn(Q * .55 + vec3(vn(Q * .9)) * .8 + 60.)), 14.) * smoothstep(-.1, .5, vn(Q * .16 + 70.)); h += cap * u_veins * (g2(vec2(abs(Q.x) - 21., Q.y - 262.), vec2(9., 10.)) + z.cheek * .5) * .5 * body; // broken capillaries beside the nose
   m += F.x; h += F.y; // what the photo told us
   float fz = clamp(z.cheek * .95 + z.nose * .85 + z.fore * .3 + .1, 0., 1.) * skin * (1. - z.lid * .7); vec3 fi, fd; vec2 f1 = wor(Q * .3 + J, fi, fd); float fr = smoothstep(.27 * fi.x + .13, .27 * fi.x - .08, f1.x + vn(Q * 1.4) * .04) * step(1. - u_freckles * fz * 1.15, fi.y) * smoothstep(0., .2, f1.y - f1.x); m += fr * (.24 + .4 * fi.z) * (.6 + md); f1 = wor(Q * .55 + 90., fi, fd); m += smoothstep(.34, .04, f1.x + vn(Q * 2.) * .04) * step(1. - u_freckles * fz, fi.y) * .35 * smoothstep(0., .2, f1.y - f1.x);
   f1 = wor(Q * .024 + 4., fi, fd); float ms = mix(.012, .034, fi.z * fi.z), mo = smoothstep(ms, ms * .55, f1.x + vn(Q * .9) * .004) * step(1. - u_moles * .4, fi.x) * smoothstep(0., .06, f1.y - f1.x) * skin * (1. - z.lid); m += mo * (1.1 + .5 * u_tone); hgt += mo * .16 * step(.5, fi.y);
   f1 = wor(Q * .058 + 44., fi, fd); float pim = step(1. - u_spots * .7, fi.x) * skin * (1. - z.lid) * (z.face) * smoothstep(0., .22, f1.y - f1.x); float pdm = f1.x / .058; h += pim * exp(-pdm * pdm * .16) * .55; m += pim * exp(-pdm * pdm * .3) * .1; hgt += pim * exp(-pdm * pdm * .55) * .2 * step(.45, fi.y);
   for (int i = 0; i < int(uSpotN); i++) { vec4 s = texelFetch(uSpots, ivec2(i, 0), 0); vec3 dd = P - s.xyz; float r = abs(s.w) , l2 = dot(dd, dd); if (l2 > 16.) continue; float str = texelFetch(uSpots, ivec2(i, 1), 0).x; m += str * smoothstep(r * 1.1, r * .5, sqrt(l2) + vn(P * 1.6) * r * .14) * skin; }
-  h += lip * (.28 + .75 * u_lips) + lipSoft * skin * .1; m += lip * (.12 + .1 * u_tone + blot * .1) ; m += lipSoft * (1. - lipSoft) * 1.1 * lip * .3; h += lh * lip * .9; y -= lip * .15;
-  h += pore * zone * u_pores * .16; m += pore * zone * u_pores * (.1 + .3 * z.nose * id.z); h -= max(0., old) * .25; m += max(0., -old) * .22;
-  vec3 col = vec3(.80, .62, .53) * exp(-(max(m, 0.) * vec3(.62, .84, 1.) + max(h, 0.) * vec3(.06, .55, .45) + max(y, 0.) * vec3(.02, .07, .5)));
+  h += lip * (.3 + .95 * u_lips) + lipSoft * skin * .1; m += lip * (.12 + .1 * u_tone + blot * .1) ; m += lipSoft * (1. - lipSoft) * 1.1 * lip * .3; h += lh * lip * .9; y -= lip * .15;
+  h += pore * zone * u_pores * .16; m += pore * zone * u_pores * (.1 + .3 * z.nose * id.z); m -= dd * .075 * skin; h -= dd * .1 * skin; m += (dm.y - .5) * .1 * u_mottle * skin * smoothstep(.28, .8, uFine); h -= max(0., old) * .25; m += max(0., -old) * .22;
+  float ox = .72 - z.under * .34 * u_circles - z.lid * .14 - lip * .06 + z.cheek * .05; vec3 col = tint(max(m, 0.), h, max(y, 0.), ox);
   float dc = (z.under * .95 + z.lid * .3 + g2(vec2(abs(Q.x) - 18., Q.y - 297.), vec2(5., 6.)) * .5) * u_circles * (.8 + blot * .5); col *= exp(-dc * vec3(.52, .62, .43)); // blood pooling under thin skin: darker and bluer
   float vein = pow(1. - abs(vn(Q * .13 + vec3(vn(Q * .3)) * .5 + 5.)), 9.) * (z.lid * .7 + smoothstep(48., 60., abs(Q.x)) * smoothstep(300., 330., Q.y) * smoothstep(362., 345., Q.y) * .8 + z.neck * .3); col *= exp(-vein * u_veins * vec3(.3, .14, .08) / (1. + u_tone));
   /* ---- hair still under the skin ---- */
@@ -111,7 +111,7 @@ export class SkinMaps {
     this.r = r; this.m = m; const skin = m.groups.find(g => g[0] === 'skin'), N = skin[2] * 6, nV = m.nV; const g = this.geo = new THREE.BufferGeometry(); for (const n of ['position', 'uv']) g.setAttribute(n, geo.attributes[n]);
     const L = new Float32Array(nV), a = m.region('upper_lip'), b = m.region('lower_lip'), c = m.region('mouth_sock'); for (let i = 0; i < nV; i++) L[i] = a[i] > 127 || b[i] > 127 ? 1 : c[i] > 127 ? -1 : 0; const nrm = m.normals(m.base), lip = new Float32Array(geo.attributes.position.count), nn = new Float32Array(lip.length * 3), id = geo.attributes.aV.array; for (let i = 0; i < lip.length; i++) { const v = id[i]; lip[i] = L[v]; for (let k = 0; k < 3; k++) nn[i * 3 + k] = nrm[v * 3 + k]; } g.setAttribute('aLip', new THREE.BufferAttribute(lip, 1)); g.setAttribute('aN', new THREE.BufferAttribute(nn, 3)); g.setDrawRange(0, N);
     const tex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; this.blank = tex(new Float32Array(16), 2, 2); this.noSpots = tex(new Float32Array(8), 1, 2);
-    const u = this.u = { uSeed: { value: 7 }, uFine: { value: .5 }, uTile: { value: new THREE.Vector4(0, 0, 1, 1) }, uField: { value: this.blank }, uSpots: { value: this.noSpots }, uSpotN: { value: 0 } }; for (const k in SKIN) if (k !== 'seed') u['u_' + k] = { value: SKIN[k] };
+    const u = this.u = { uSeed: { value: 7 }, uFine: { value: .5 }, uTile: { value: new THREE.Vector4(0, 0, 1, 1) }, uField: { value: this.blank }, uSpots: { value: this.noSpots }, uSpotN: { value: 0 }, uTint: { value: tintTex() } }; for (const k in SKIN) if (k !== 'seed') u['u_' + k] = { value: SKIN[k] };
     const mk = f => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: VERT, fragmentShader: f, side: THREE.DoubleSide, depthTest: false, depthWrite: false }); this.grow = mk(GROW); this.creaseM = mk(CREASE);
     this.mesh = new THREE.Mesh(g, this.grow); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.fu = { tA: { value: null }, tB: { value: null }, tM: { value: this.metric(m) }, uTile: { value: new THREE.Vector4(0, 0, 1, 1) }, uPx: { value: new THREE.Vector2() }, uMode: { value: 0 }, uAvg: { value: new THREE.Vector3() } }; this.fin = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.fu, vertexShader: QUAD, fragmentShader: FINISH, depthTest: false, depthWrite: false })); this.fin.frustumCulled = false; this.fs = new THREE.Scene(); this.fs.add(this.fin);
