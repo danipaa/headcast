@@ -46,7 +46,7 @@ vec3 totalDiffuse = soft * albedo * mix(vec3(1.), vec3(cavA), .45);`)
     const toothOcc = 'vec3 pm = vR * 1000.; float occ = smoothstep(84., 126., pm.z) * .85 + .1; diffuseColor.rgb *= occ;'; this.teeth = dark(std({ color: '#ddd0b8', roughness: .24, clearcoat: .5, clearcoatRoughness: .12 }), toothOcc, 'rtee'); this.gums = dark(std({ color: '#a8463f', roughness: .32, clearcoat: .4, clearcoatRoughness: .2 }), toothOcc, 'rgum'); this.tongue = dark(std({ color: '#a9504a', roughness: .42, clearcoat: .35, clearcoatRoughness: .3 }), toothOcc, 'rton');
     this.list = sf.list({ skin: M, eye: this.eye, cornea: this.cornea, teeth: this.teeth, gums: this.gums, tongue: this.tongue });
   }
-  set(p) { Object.assign(this.p, p); this.maps.set(this.p); this.u.uSoft.value = this.p.soft; this.u.uFuzz.value = this.p.fuzz; const only = Object.keys(p).every(k => ['soft', 'fuzz', 'wrinkle'].includes(k)); if (!only) { this.dirty = true; const n = performance.now(); this.quick = this.bound && n - (this.at || 0) < 400; this.at = n; } this.lit = true; }
+  set(p) { Object.assign(this.p, p); this.maps.set(this.p); this.u.uSoft.value = this.p.soft; this.u.uFuzz.value = this.p.fuzz; const only = Object.keys(p).every(k => ['soft', 'fuzz', 'wrinkle'].includes(k)); if (!only) { this.dirty = true; const n = performance.now(); this.quick = !this.bound || n - (this.at || 0) < 400; this.at = n; } this.lit = true; }
   resolution(n) { if (n !== this.size) { this.size = n; this.dirty = true; this.quick = false; this.at = 0; } }
   setEye(rgb) { this.eyeMap.dispose(); this.eyeMap = this.eye.map = realEye(rgb, ...this.sf.eyeR); }
   /** Baked cavity shadow of the bare head times whatever hair covers it. */
