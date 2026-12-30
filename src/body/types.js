@@ -1,0 +1,22 @@
+// Bodies in centimetres away from the average GNM adult. Every number is a tape measurement, so types and sliders speak the same language.
+export const TYPES = {
+  Average: {}, Slim: { Shoulders: -.8, Chest: -9, Waist: -13, Belly: -1, Hips: -8, Thighs: -7, Calves: -2.5, Arms: -4, Neck: -2.5, Muscle: .1 },
+  Athletic: { Height: 6, Shoulders: 2.4, Chest: 2, Waist: -10, Belly: -1.6, Hips: -4, Thighs: -.5, Calves: .8, Arms: .8, Muscle: .8 }, Muscular: { Height: 7, Shoulders: 4, Chest: 9, Waist: -4, Belly: -1.6, Hips: 0, Thighs: 4, Calves: 2, Arms: 4.5, Neck: 3, Muscle: 1.5 },
+  Broad: { Height: 8, Shoulders: 4.5, Chest: 11, Waist: 9, Belly: 1, Hips: 5, Thighs: 3, Calves: 1.5, Arms: 4, Neck: 3.5, Muscle: .4 }, Curvy: { Height: -5, Shoulders: -1.6, Chest: 0, Bust: 3.5, Waist: -7, Belly: -.6, Hips: 7, Thighs: 5, Calves: .5, Arms: -.5, Neck: -3 },
+  Petite: { Height: -14, Shoulders: -2.6, Chest: -8, Bust: 1.4, Waist: -11, Hips: -5, Thighs: -4, Calves: -2, Arms: -3, Neck: -3.5 }, Tall: { Height: 16, Shoulders: 1.4, Chest: -3, Waist: -8, Hips: -3, Thighs: -3, Arms: -1.5, Neck: -1, Muscle: .3 },
+  Heavy: { Height: 0, Shoulders: 1, Chest: 14, Bust: 1, Waist: 24, Belly: 4, Hips: 15, Thighs: 9, Calves: 3, Arms: 6, Neck: 4 }
+};
+export const RANGE = { Height: [-25, 28], Shoulders: [-5, 7], Chest: [-16, 24], Bust: [-2, 6], Waist: [-22, 40], Belly: [-3, 8], Hips: [-14, 26], Thighs: [-12, 16], Calves: [-6, 8], Arms: [-7, 11], Neck: [-6, 7], Muscle: [0, 2] };
+export const TOPS = { 'Tank top': { sleeve: -.012, collar: .112, hem: .1 }, 'T-shirt': { sleeve: .15, collar: .083, hem: .085 }, 'Long sleeve': { sleeve: .515, collar: .08, hem: .085 }, 'Polo neck': { sleeve: .515, collar: .058, hem: .085 } }, BOTTOMS = { Shorts: { leg: .27 }, 'Long shorts': { leg: .42 }, Trousers: { leg: .79 } };
+export const POSES = ['Relaxed', 'At ease', 'Hands on hips', 'Walking', 'Arms open', 'Waving', 'A pose', 'T pose'];
+export const BODY = { type: 'Average', cm: {}, pose: 'Relaxed', top: 'T-shirt', bottom: 'Trousers', topColor: '#e9e6df', bottomColor: '#2b3440', loose: 1, guess: true };
+/** A guess at the build that goes with a face: fuller cheeks, jaw and neck lean to a heavier body, a wide jaw on a lean face to a broader one. */
+export function guess(m, N) {
+  const B = m.base, pick = f => { const o = []; for (let v = 0; v < m.nV; v++) { const x = B[v * 3] * 1000, y = B[v * 3 + 1] * 1000, z = B[v * 3 + 2] * 1000; if (f(x, y, z)) o.push(v); } return o; };
+  const P = guess.P ||= { cheek: pick((x, y, z) => Math.abs(y - 258) < 5 && Math.abs(x) > 50 && z > 35 && z < 70), jaw: pick((x, y, z) => Math.abs(y - 215) < 6 && Math.abs(x) > 38 && z > 10 && z < 60), neck: pick((x, y) => Math.abs(y - 165) < 5 && Math.abs(x) > 44), under: pick((x, y, z) => Math.abs(x) < 14 && y > 178 && y < 192 && z > 40 && z < 85), top: pick((x, y) => y > 392), chin: pick((x, y, z) => Math.abs(x) < 8 && y > 190 && y < 200 && z > 95) };
+  const feat = A => { const wid = l => l.reduce((s, v) => s + Math.abs(A[v * 3]), 0) / l.length * 2000, av = (l, c) => l.reduce((s, v) => s + A[v * 3 + c], 0) / l.length * 1000, H = av(P.top, 1) - av(P.chin, 1); return [wid(P.cheek) / H, wid(P.jaw) / H, wid(P.neck) / H, av(P.under, 1) / H, H]; };
+  const sd = guess.S ||= (() => { const a = feat(B), s = a.map(() => 0), n = m.nV * 3, e = new Float32Array(n); for (let k = 0; k < m.nI; k++) { for (let i = 0; i < n; i++) e[i] = B[i] + m.iDel[k * n + i] * m.iScale[k]; feat(e).forEach((x, i) => { s[i] += (x - a[i]) ** 2; }); } return { a, s: s.map(Math.sqrt) }; })();
+  const z = feat(N).map((x, i) => Math.max(-2.5, Math.min(2.5, (x - sd.a[i]) / (sd.s[i] || 1)))), full = (z[0] * .8 + z[1] * .7 + z[2] * .9 - z[3] * .5) / 1.9, frame = (z[1] * .6 + z[2] * .5 + z[4] * .6 - z[0] * .5) / 1.2, c = (x, a, b) => Math.round(Math.max(a, Math.min(b, x)) * 2) / 2;
+  const cm = { Height: c(frame * 5, -14, 16), Shoulders: c(frame * 1.6 + full * .3, -4, 5), Chest: c(full * 6 + frame * 2.5, -14, 20), Waist: c(full * 9.5 - frame * 1, -16, 32), Belly: c(full * 1.3, -2, 5), Hips: c(full * 5.5, -11, 18), Thighs: c(full * 4, -9, 12), Calves: c(full * 1.5, -4, 5), Arms: c(full * 2.4 + frame * .8, -5, 8), Neck: c(full * 1.6 + frame, -5, 5), Muscle: Math.round(Math.max(0, frame * .4 - full * .15) * 10) / 10 };
+  const near = Object.entries(TYPES).map(([n, t]) => [n, Object.keys(cm).reduce((s, k) => s + (((t[k] || 0) - cm[k]) / ({ Height: 10, Shoulders: 2, Muscle: .8, Belly: 2, Calves: 2.5 }[k] || 7)) ** 2, 0)]).sort((a, b) => a[1] - b[1])[0][0]; return { cm, near };
+}
