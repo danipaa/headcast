@@ -1,0 +1,2 @@
+import { Groomer } from './groom.js';
+let g; onmessage = ({ data: { id, k, a } }) => { try { let r = null; if (k === 'init') { g = new Groomer(a); g.lipv = a.lip; } else { if (a.map) { const { d, S, x0, y0, w, h } = a.map; a.field = (x, y, v) => { const i = Math.floor((x - x0) / w * S), j = Math.floor((y - y0) / h * S); return i < 0 || j < 0 || i >= S || j >= S ? v : v * d[j * S + i]; }; } r = g[k](a); } const t = r ? Object.values(r).filter(x => x?.buffer).map(x => x.buffer) : []; postMessage({ id, r }, t); } catch (e) { postMessage({ id, e: String(e.stack) }); } };
