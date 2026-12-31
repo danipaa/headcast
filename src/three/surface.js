@@ -28,7 +28,7 @@ export class Surface {
     for (let q = 0, i = 0; q < nQ; q++) for (const k of [0, 1, 2, 0, 2, 3]) { const v = m.vquads[q * 4 + k], r = m.quads[q * 4 + k]; id[i] = v; cr.set(C[k], i * 2); uv[i * 2] = m.uv[r * 2]; uv[i * 2 + 1] = m.uv[r * 2 + 1]; for (let e = 0; e < 4; e++) ed[i * 4 + e] = field[v * 4 + e]; for (let c = 0; c < 3; c++) rest[i * 3 + c] = m.base[v * 3 + c]; i++; }
     const g = this.geo = new THREE.BufferGeometry(), at = (n, a, s, z) => g.setAttribute(n, new THREE.BufferAttribute(a, s, z)); at('position', rest, 3); at('normal', rest, 3); at('aV', id, 1); at('aC', cr, 2); at('uv', uv, 2); at('aB', ed, 4); m.groups.forEach(([, s, c], i) => g.addGroup(s * 6, c * 6, i)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .25, 0), .6);
     const col = (c) => ({ value: new THREE.Color(c) }), val = v => ({ value: v });
-    this.u = { uPos: val(this.pos), uNrm: val(this.nrm), uLine: col('#ffffff'), uGlowC: col('#d9ff3c'), uThin: val(.42), uBold: val(.8), uW: val(.5 * dpr), uFade: val(1), uWire: val(0), uCav: val(1), uRimC: col('#c9fff0'), uRim: val(.55), uScan: val(-1), uScanC: col('#4ff0c8') };
+    this.u = { uPos: val(this.pos), uNrm: val(this.nrm), uLine: col('#ffffff'), uGlowC: col('#d9ff3c'), uThin: val(.42), uBold: val(.8), uW: val(.5 * dpr), uFade: val(1), uSeed: val(0), uWire: val(0), uCav: val(1), uRimC: col('#c9fff0'), uRim: val(.55), uScan: val(-1), uScanC: col('#4ff0c8') };
     this.patch = (mat, { lines = false, skin = false } = {}) => { mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -37,10 +37,10 @@ ivec2 cellOf(float v) { int i = int(v + .5); return ivec2(i % ${TW}, i / ${TW});
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = texelFetch(uNrm, cellOf(aV), 0).xyz;')
         .replace('#include <begin_vertex>', 'vec4 gp = texelFetch(uPos, cellOf(aV), 0); vec3 transformed = gp.xyz; vGlow = gp.w; vCav = texelFetch(uNrm, cellOf(aV), 0).w; vC = aC; vB = aB; vR = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vC; varying vec4 vB; varying vec3 vR; varying float vGlow, vCav; uniform vec3 uLine, uGlowC, uRimC, uScanC; uniform float uThin, uBold, uW, uFade, uWire, uCav, uRim, uScan;
+varying vec2 vC; varying vec4 vB; varying vec3 vR; varying float vGlow, vCav; uniform vec3 uLine, uGlowC, uRimC, uScanC; uniform float uThin, uBold, uW, uFade, uWire, uCav, uRim, uScan, uSeed;
 float grain(vec3 p) { p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
-${skin ? 'float nk = vR.y - .112 - .16 * max(0., -vR.z - .02) + .1 * max(0., abs(vR.x) - .06); if (uFade > .5 && nk < .052) { float g = grain(floor(vR * 1300.)); if (g > smoothstep(-.012, .052, nk)) discard; }' : ''}
+${skin ? 'float nk = vR.y - .112 - .16 * max(0., -vR.z - .02) + .1 * max(0., abs(vR.x) - .06); if (uFade > .5 && nk < .052) { float g = grain(floor(vR * 1300.) + uSeed); if (g > smoothstep(-.012, .052, nk)) discard; }' : ''}
 float line = 0.; ${lines ? `{ vec2 gx = vec2(length(vec2(dFdx(vC.x), dFdy(vC.x))), length(vec2(dFdx(vC.y), dFdy(vC.y)))) + 1e-6;
 vec4 d = vec4(vC.y / gx.y, (1. - vC.x) / gx.x, (1. - vC.y) / gx.y, vC.x / gx.x); float px = 1. / max(gx.x, gx.y);
 float thin = 1. - smoothstep(uW - .5, uW + .5, min(min(d.x, d.y), min(d.z, d.w))); vec4 g4 = sqrt(dFdx(vB) * dFdx(vB) + dFdy(vB) * dFdy(vB)) + 1e-5, b = 1. - smoothstep(vec4(uW * 1.2 - .45), vec4(uW * 1.2 + .6), abs(vB - .5) / g4); b *= smoothstep(vec4(.0004), vec4(.0016), g4 * px);

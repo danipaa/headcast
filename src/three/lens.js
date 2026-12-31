@@ -11,6 +11,7 @@ void main() { vec2 px = gl_FragCoord.xy; float x = px.x / uRes.y, calm = sin(uP 
 const RIM = `precision highp float; uniform vec4 uLens; uniform float uD; uniform vec3 uHot; out vec4 o; void main() { vec2 v = gl_FragCoord.xy - uLens.xy; float R = max(uLens.z * uLens.w, 1.), l = length(v), d = l / R; if (d > 1.14) discard; vec2 n = v / max(l, 1.); float rim = smoothstep(.7, 1., d), ins = 1. - smoothstep(R - .8 * uD, R + .8 * uD, l), out1 = (1. - ins) * (1. - smoothstep(1., 1.14, d)) * .5;
   vec3 c = ins * (uHot * pow(rim, 5.) * .2 + vec3(.9, 1., .98) * pow(rim, 9.) * .35 * smoothstep(-.2, .9, n.y - n.x * .4)) + mix(uHot, vec3(1.), .6) * (1. - smoothstep(0., 1.4 * uD, abs(l - R))) * .75; o = vec4(c, ins * .3 * smoothstep(.8, 1., d) + out1); }`;
 const MASK = 'precision highp float; uniform vec4 uLens; out vec4 o; void main() { if (length(gl_FragCoord.xy - uLens.xy) > uLens.z * uLens.w) discard; o = vec4(0.); }';
+const ADD = 'precision highp float; uniform sampler2D tA; uniform float uP; out vec4 o; void main() { o = vec4(texelFetch(tA, ivec2(gl_FragCoord.xy), 0).rgb, uP); }';
 export class Lens {
   constructor(stage) {
     this.s = stage; const v = x => ({ value: x }); this.u = { tA: v(null), uRes: v(new THREE.Vector2(1, 1)), uD: v(1), uT: v(0), uP: v(0), uLens: v(new THREE.Vector4()), uHot: v(new THREE.Vector3(.31, .94, .78)) };
@@ -27,6 +28,10 @@ export class Lens {
   get busy() { return !!this.mix || this.x.k > 0; }
   /** Keep the picture that is on the canvas now. */
   keep() { const r = this.s.r, d = r.domElement; let t = this.A; if (!t || t.image.width !== d.width || t.image.height !== d.height) { t?.dispose(); t = this.A = new THREE.FramebufferTexture(d.width, d.height); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; } r.copyFramebufferToTexture(t); this.u.tA.value = t; }
+  /** Add the picture on the canvas to the running average and show that average: noise and jagged edges melt away while nothing moves. */
+  blend(n) { const r = this.s.r, { width: w, height: h } = r.domElement; let R = this.sum; if (!R || R.width !== w || R.height !== h) { R?.dispose(); R = this.sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.mAdd ||= new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: this.mWave.vertexShader, fragmentShader: ADD }); }
+    this.keep(); this.u.uP.value = 1 / n; r.setRenderTarget(R); this.over(this.mAdd); r.setRenderTarget(null); this.show(); }
+  show() { this.u.tA.value = this.sum.texture; this.u.uP.value = 1; this.over(this.mAdd); }
   over(m) { const r = this.s.r, ac = r.autoClear, au = r.shadowMap.autoUpdate; this.q.material = m; r.autoClear = false; r.shadowMap.autoUpdate = false; r.render(this.sc, this.cam); r.autoClear = ac; r.shadowMap.autoUpdate = au; }
   uni(t) { const { u, x } = this, r = this.s.r, D = r.getPixelRatio(); r.getDrawingBufferSize(u.uRes.value); u.uD.value = D; u.uT.value = t % 1000; u.uLens.value.set(x.p[0] * D, u.uRes.value.y - x.p[1] * D, x.r * D, Math.max(0, x.k)); }
   front(t) { this.uni(t); const m = this.mix, k = Math.min(1, m.t / m.ms); this.u.uP.value = k * k * (3 - 2 * k); this.over(this.mWave); }
