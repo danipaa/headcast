@@ -6,13 +6,13 @@ export const SKINS = { Fresh: { age: .06, pores: .3, bumps: .3, spots: 0, circle
 const f = (tone, skin, hair, eye, build, x = {}) => ({ tone, skin, hair, eye, build, old: 0, rest: {}, ...x });
 export const PEOPLE = {
   Noor: f('Olive', 'Natural', { style: 'long', color: '#1a120d', browThick: 1.05 }, '#4a2f1c', 'Curvy', { rest: { lip_corner_puller: .06 }, extra: { moles: .3 } }),
-  Mateo: f('Tan', 'Natural', { style: 'quiff', color: '#1b130e', beard: .8, stache: .8, beardLen: 2.2, stacheLen: 2.2, browThick: 1.15 }, '#4d321d', 'Athletic', { extra: { shadow: .3, stache: .25 } }),
+  Mateo: f('Tan', 'Natural', { style: 'quiff', color: '#1b130e', beard: .8, stache: .8, beardLen: 2.4, beardStyle: 'boxed', stacheLen: 2.2, browThick: 1.15 }, '#4d321d', 'Athletic', { extra: { shadow: .3, stache: .25 } }),
   Ingrid: f('Porcelain', 'Freckled', { style: 'bob', color: '#7c4a2c', browColor: '#74472a', browThick: .85 }, '#5d7f6a', 'Slim', { rest: { lip_corner_puller: .05 }, extra: { tone: .12 } }),
-  Kofi: f('Deep', 'Natural', { style: 'coils', color: '#0f0b09', beard: .6, stache: .5, beardLen: 1.6, stacheLen: 1.6 }, '#33200f', 'Muscular', { extra: { shadow: .2, stache: .2 } }),
+  Kofi: f('Deep', 'Natural', { style: 'coils', color: '#0f0b09', beard: .6, stache: .5, beardLen: 1.8, beardStyle: 'boxed', stacheLen: 1.6 }, '#33200f', 'Muscular', { extra: { shadow: .2, stache: .2 } }),
   Yuki: f('Fair', 'Fresh', { style: 'bangs', color: '#15100e', browThick: .85 }, '#2f1f15', 'Petite'),
   Arjun: f('Brown', 'Natural', { style: 'part', color: '#120d0a', beard: 1, stache: 1, beardLen: 7, stacheLen: 6, browThick: 1.2 }, '#3a2413', 'Average', { extra: { shadow: .35, stache: .3, circles: .55 } }),
   Astrid: f('Fair', 'Natural', { style: 'straight', color: '#957a60', browColor: '#6f573f', browThick: .85 }, '#5f86a5', 'Tall'),
-  Malik: f('Brown', 'Natural', { style: 'locs', color: '#140d0a', beard: .8, stache: .7, beardLen: 4, stacheLen: 3 }, '#3b2616', 'Broad', { extra: { shadow: .2, stache: .2 } }),
+  Malik: f('Brown', 'Natural', { style: 'locs', color: '#140d0a', beard: .8, stache: .7, beardLen: 4.5, beardStyle: 'circle', stacheLen: 3 }, '#3b2616', 'Broad', { extra: { shadow: .2, stache: .2 } }),
   Rosa: f('Light', 'Sun-kissed', { style: 'curls', color: '#2a1b13', browThick: 1 }, '#53341d', 'Average', { rest: { lip_corner_puller: .08 } }),
   Viktor: f('Fair', 'Weathered', { style: 'receding', color: '#6b655f', grey: .45, beard: .9, stache: .9, beardLen: 9, stacheLen: 8, beardColor: '#77706a', browColor: '#5a4f47', browThick: 1.15 }, '#66808c', 'Heavy', { old: .6 }),
   Zola: f('Deep', 'Glowing', { style: 'afro', color: '#0e0a08', browThick: .95 }, '#2c1b10', 'Slim'),

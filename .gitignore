@@ -8,3 +8,7 @@ public/models/*.tflite
 public/litert
 __pycache__
 .vercel
+addon/headcast/data/head.*
+addon/headcast/data/figure.*
+addon/headcast/data/people.*
+__pycache__/

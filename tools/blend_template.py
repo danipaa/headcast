@@ -42,6 +42,10 @@ def mat(n, col=None, rough=.5, pics=None, sss=0, **kw):
 MH = {'skin': mat('Skin', pics={'head_color': 'Base Color', 'head_roughness': 'Roughness', 'head_normal': 'Normal'}, sss=.35, **{'Coat Weight': .08, 'Coat Roughness': .38}), 'eye': mat('Eye', rough=.18, pics={'eye_color': 'Base Color'}), 'cornea': mat('Cornea', (.99, .98, .97), 0.02, **{'Transmission Weight': 1, 'IOR': 1.376}), 'teeth': mat('Teeth', (.72, .63, .48), .22, sss=.1), 'gums': mat('Gums', (.39, .061, .049), .3, sss=.2), 'tongue': mat('Tongue', (.398, .081, .069), .4, sss=.2)}
 MB = mat('Body skin', pics={'body_color': 'Base Color', 'body_roughness': 'Roughness', 'body_normal': 'Normal'}, sss=.35); MT = mat('Top cloth', (.391, .402, .379), .92, **{'Sheen Weight': .3}); ML = mat('Bottom cloth', (.0241, .0343, .0514), .92, **{'Sheen Weight': .3})
 hm = bpy.data.materials.new('Hair'); hm.use_nodes = True; t = hm.node_tree; t.nodes.remove(next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED')); hb = t.nodes.new('ShaderNodeBsdfHairPrincipled'); hb.inputs['Color'].default_value = (.0233, .0101, .0061, 1); V3['Hair'] = (.0233, .0101, .0061, 1); hb.inputs['Roughness'].default_value = .28; t.links.new(hb.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0]); hm.diffuse_color = (.05, .03, .02, 1)
+# each strand carries its own colours: root, tip, and where one turns into the other (kept in the two alphas)
+a0 = t.nodes.new('ShaderNodeAttribute'); a0.attribute_name = 'dye_root'; a1 = t.nodes.new('ShaderNodeAttribute'); a1.attribute_name = 'dye_tip'; hi_ = t.nodes.new('ShaderNodeHairInfo'); rg = t.nodes.new('ShaderNodeMapRange'); rg.interpolation_type = 'SMOOTHSTEP'; mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
+for q, l in ((a0, (-900, 300)), (a1, (-900, 80)), (hi_, (-900, -160)), (rg, (-650, -100)), (mx, (-400, 150))): q.location = l
+t.links.new(hi_.outputs['Intercept'], rg.inputs['Value']); t.links.new(a0.outputs['Alpha'], rg.inputs['From Min']); t.links.new(a1.outputs['Alpha'], rg.inputs['From Max']); t.links.new(rg.outputs['Result'], mx.inputs['Factor']); t.links.new(a0.outputs['Color'], next(x for x in mx.inputs if x.name == 'A' and x.type == 'RGBA')); t.links.new(a1.outputs['Color'], next(x for x in mx.inputs if x.name == 'B' and x.type == 'RGBA')); t.links.new(next(x for x in mx.outputs if x.type == 'RGBA'), hb.inputs['Color'])
 # ---- meshes
 def mesh(n, P, Q, uv, mats, mi=None):
     me = bpy.data.meshes.new(n); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel()); me.loops.add(Q.size); me.loops.foreach_set('vertex_index', Q.ravel()); me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start', np.arange(len(Q)) * 4); me.update(calc_edges=True)
@@ -61,11 +65,22 @@ def weights(o):
         if w.max() < .004: continue
         g = o.vertex_groups.new(name=n); r = np.round(w * 64) / 64
         for x in np.unique(r[r > 0]): g.add([int(i) for i in np.where(r == x)[0]], float(x), 'REPLACE')
-body = mesh('Body', bp, bq, buv, [MB]); weights(body); fit = F('fit').reshape(-1, 4); hip = F('joints').reshape(-1, 3)[names.index('hips')][1]
+body = mesh('Body', bp, bq, buv, [MB]); weights(body)
+# joints that would pinch are smoothed after posing, and get their own detail back
+nb = [set() for _ in range(len(bp))]
+for q in bq:
+    for k in range(4): nb[q[k]].update((q[(k + 1) % 4], q[(k + 3) % 4]))
+fall = F('fall'); hw = F('wi').reshape(-1, 4); hwt = F('ww').reshape(-1, 4).astype(float); no = np.array([any(z in n for z in ('thumb', 'index', 'middle', 'ring', 'pinky', 'toe', 'eye', 'head')) for n in fj['helpers']]); lock = (fall > .01) | (np.arange(len(bp)) >= fj['nBody']); bw = np.clip((246 - hwt.max(1)) / 60, 0, 1); bw[(no[hw] * hwt).sum(1) > 20] = 0; bw[lock] = 0
+for _ in range(5): bw = np.where(lock, 0, np.maximum(bw, .9 * np.array([bw[list(s)].mean() if s else 0 for s in nb])))
+def bend(o, w):
+    g = o.vertex_groups.new(name='Bend'); r_ = np.round(w * 32) / 32
+    for x in np.unique(r_[r_ > 0]): g.add([int(i) for i in np.where(r_ == x)[0]], float(x), 'REPLACE')
+    cm = o.modifiers.new('Soft bends', 'CORRECTIVE_SMOOTH'); cm.factor = .6; cm.iterations = 9; cm.smooth_type = 'LENGTH_WEIGHTED'; cm.rest_source = 'ORCO'; cm.vertex_group = 'Bend'
+bend(body, bw); fit = F('fit').reshape(-1, 4); hip = F('joints').reshape(-1, 3)[names.index('hips')][1]
 # clothes: only faces a garment can ever cover, so the mesh stays small; Headcast pulls spare points up to the hem
 tk = (np.minimum(fit[:, 2] - .05, np.minimum(fit[:, 3] - (hip - .09) + np.maximum(0, fit[:, 0]) * 10, .56 - fit[:, 0])) > -.02); lk = (np.minimum(np.minimum(hip + .1 - fit[:, 3], .84 - fit[:, 1]), (-.03 - fit[:, 0]) * 3) > -.02); PARTS = {}
 def cloth(n, keep, m):
-    q = keep[bq].any(1); use = np.unique(bq[q]); re = -np.ones(len(bp), int); re[use] = np.arange(len(use)); o = mesh(n, bp[use], re[bq[q]], buv.reshape(-1, 4, 2)[q], [m]); global wi, ww; a, b = wi, ww; wi, ww = wi[use], ww[use]; weights(o); wi, ww = a, b; PARTS[n] = dict(verts=use.tolist(), quads=re[bq[q]].ravel().tolist()); g = o.vertex_groups.new(name='Cloth'); g.add(list(range(len(use))), 1.0, 'REPLACE'); k = o.modifiers.new('Hem', 'MASK'); k.vertex_group = 'Cloth'; k.threshold = .5; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_move_to_index(modifier='Hem', index=0); s = o.modifiers.new('Thickness', 'SOLIDIFY'); s.thickness = .0016; s.offset = -1; return o
+    q = keep[bq].any(1); use = np.unique(bq[q]); re = -np.ones(len(bp), int); re[use] = np.arange(len(use)); o = mesh(n, bp[use], re[bq[q]], buv.reshape(-1, 4, 2)[q], [m]); global wi, ww; a, b = wi, ww; wi, ww = wi[use], ww[use]; weights(o); bend(o, bw[use]); wi, ww = a, b; PARTS[n] = dict(verts=use.tolist(), quads=re[bq[q]].ravel().tolist()); g = o.vertex_groups.new(name='Cloth'); g.add(list(range(len(use))), 1.0, 'REPLACE'); k = o.modifiers.new('Hem', 'MASK'); k.vertex_group = 'Cloth'; k.threshold = .5; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_move_to_index(modifier='Hem', index=0); s = o.modifiers.new('Thickness', 'SOLIDIFY'); s.thickness = .0016; s.offset = -1; return o
 top = cloth('Top', tk, MT); low = cloth('Bottoms', lk, ML)
 # ---- shape keys
 head.shape_key_add(name='Basis'); keys = list(hj['expr']) + [f'fine_{i + 1:02d}' for i in range(16)]
@@ -79,8 +94,8 @@ for b in ('neck', 'head', 'left_eye', 'right_eye'):
     for f in (1, 2): p.keyframe_insert('rotation_quaternion', frame=f)
 for p in rig.pose.bones: p.rotation_mode = 'QUATERNION'
 # ---- strands
-NS, KS = 44000, 10; cu = bpy.data.hair_curves.new('Hair'); cu.add_curves([KS] * NS); hair = bpy.data.objects.new('Hair', cu); C.objects.link(hair); cu.materials.append(hm); hair.parent = rig; hair.parent_type = 'BONE'; hair.parent_bone = 'head'
-at = cu.attributes.get('radius') or cu.attributes.new('radius', 'FLOAT', 'POINT')
+NS, KS = 44000, 16; cu = bpy.data.hair_curves.new('Hair'); cu.add_curves([KS] * NS); hair = bpy.data.objects.new('Hair', cu); C.objects.link(hair); cu.materials.append(hm); hair.parent = rig; hair.parent_type = 'BONE'; hair.parent_bone = 'head'
+at = cu.attributes.get('radius') or cu.attributes.new('radius', 'FLOAT', 'POINT'); cu.attributes.new('dye_root', 'FLOAT_COLOR', 'CURVE'); cu.attributes.new('dye_tip', 'FLOAT_COLOR', 'CURVE'); at = cu.attributes['radius']
 # ---- room
 def lamp(n, loc, e, size, col):
     from mathutils import Vector
@@ -95,7 +110,7 @@ MK = {}
 def tag(n, coll, prop, count, dim): a = (rng.random(count * dim) * .01 + .5).astype('f4'); coll.foreach_set(prop, a); MK[n] = a.tobytes()
 for n, o in (('body', body), ('top', top), ('low', low)): tag(n, o.data.vertices, 'co', len(o.data.vertices), 3)
 for i, k in enumerate(K.key_blocks): tag('key_' + k.name, k.data, 'co', nV, 3)
-MK['head'] = None; tag('head', head.data.vertices, 'co', nV, 3); tag('hair', cu.attributes['position'].data, 'vector', NS * KS, 3); tag('hair_r', at.data, 'value', NS * KS, 1)
+MK['head'] = None; tag('head', head.data.vertices, 'co', nV, 3); tag('hair', cu.attributes['position'].data, 'vector', NS * KS, 3); tag('hair_r', at.data, 'value', NS * KS, 1); [tag(k, cu.attributes[k].data, 'color', NS, 4) for k in ('dye_root', 'dye_tip')]
 tmp = '/tmp/headcast_template.blend'; bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=False)
 # ---- read the file back as blocks and note where things are
 D = open(tmp, 'rb').read(); print('header', D[:20], len(D)); assert D[:7] == b'BLENDER'; big = D[7:9].isdigit(); pos = int(D[7:9]) if big else 12; B = []
