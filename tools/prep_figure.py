@@ -100,6 +100,6 @@ POSES = {'Relaxed': {'arm': [.04, 0, .56], 'elbow': el(.22), 'leg': [0, 0, -.02]
 jt = np.asarray
 for nm, o in POSES.items():
     r = pose(o); G = np.asarray(gnm_common.joint_transforms_world(joints=JP.astype('f4'), rotations=r.astype('f4'), translation=np.zeros(3, 'f4'), joint_parent_indices=B.joint_parent_indices)); D = np.asarray(dr.deformation_joint_transforms_world(joint_transforms=G, rotations=r.astype('f4'), bone_aligned_template_joint_orientations=B.bone_aligned_template_joint_orientations, deformation_rig=rig)); qn = Ro.from_matrix(D[:, :3, :3]).as_quat(); qn[qn[:, 3] < 0] *= -1; add('p_' + nm, qn.astype('f4'))
-O = '/home/claude/headcast/public/data/'; open(O + 'figure.bin', 'wb').write(out); ctl = [int(x) for x in rig.control_joint_indices]
+O = '/home/claude/headcast/public/figure/'; open(O + 'figure.bin', 'wb').write(out); ctl = [int(x) for x in rig.control_joint_indices]
 json.dump(dict(nBody=nB, nRing=nR, joints=J, parent=[int(x) for x in B.joint_parent_indices], helpers=[str(x) for x in rig.joint_names], ctl=ctl, shapes=NAMES, poses=list(POSES), average={k: round(float(v) * 100, 1) for k, v in zip(NAMES, base)}, arrays=man), open(O + 'figure.json', 'w')); print('bytes', len(out), 'verts', n)
 hw = np.load(os.environ['GNM_MODELS'] + '/v4_0/gnm_head.npz')['skinning_weights']; print('head weight at the seam', np.asarray(hw)[..., hr].max(1) if hw.shape[0] < 10 else hw[hr].max(0))
