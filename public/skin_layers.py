@@ -125,6 +125,8 @@ def skin_group(bpy, maps, name="Headcast Skin"):
     add("Blood response", "NodeSocketVector", BLOOD)
     for n, k, lo, hi in SLIDERS:
         add(n, "NodeSocketFloat", STRENGTH.get(k, 0), lo, hi)
+    add("Under hair", "NodeSocketColor", (.02, .012, .008, 1))  # scalp seen between hairs takes the hair's colour
+    add("Hair cover", "NodeSocketFloat", 0, 0, 1)
     g.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
     T, link = g.nodes, g.links.new
     I, O = T.new("NodeGroupInput"), T.new("NodeGroupOutput")
@@ -195,6 +197,11 @@ def skin_group(bpy, maps, name="Headcast Skin"):
         n.operation, n.location = "SCALE", (900, 500)
         link(c, n.inputs[0]); link(m("MULTIPLY_ADD", cav, .3, .7), n.inputs["Scale"])
         c = n.outputs[0]
+    n = T.new("ShaderNodeMix")
+    n.data_type, n.location = "RGBA", (1050, 500)
+    q = [x for x in n.inputs if x.type == "RGBA"]
+    link(m("MULTIPLY", I.outputs["Hair cover"], .8), n.inputs["Factor"]); link(c, q[0]); link(I.outputs["Under hair"], q[1])
+    c = next(x for x in n.outputs if x.type == "RGBA")
     # 2. relief: heights in millimetres, added, then one Bump
     fine = addm(mul(layer("pore"), s["pore"]), mul(layer("grain"), s["grain"]))
     wr = mul(layer("wrinkle"), s["wrinkle"])
