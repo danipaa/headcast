@@ -16,4 +16,5 @@ if [ ! -s public/data/body.bin ]; then
   GNM_MODELS=.m .v/bin/python tools/prep_assets.py
   GNM_MODELS=.m GNM_CACHE_DIR=.m PYTHONPATH=.g .v/bin/python tools/prep_body.py
 fi
+python3 tools/build_addon.py
 npx vite build

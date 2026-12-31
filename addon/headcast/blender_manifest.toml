@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+id = "headcast"
+version = "2.0.0"
+name = "Headcast"
+tagline = "Create people, track faces and bring in characters from Headcast"
+maintainer = "Daxator"
+type = "add-on"
+website = "https://headcast.vercel.app"
+tags = ["Animation", "Rigging", "Import-Export"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Daxator", "2025 Google LLC (GNM and GLR model data, Apache-2.0)"]
+
+[permissions]
+network = "Link to the Headcast site, download tracking parts once"
+files = "Keep the character library folder, read videos and photos"
+camera = "Track your face live"

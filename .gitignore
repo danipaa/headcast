@@ -12,3 +12,5 @@ addon/headcast/data/head.*
 addon/headcast/data/figure.*
 addon/headcast/data/people.*
 __pycache__/
+public/headcast_blender.zip
+addon/headcast/skin_layers.py
