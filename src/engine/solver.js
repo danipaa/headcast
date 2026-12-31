@@ -43,7 +43,7 @@ function boundedStep(H, g, n, x, lo, hi) {
 
 export class Solver {
   constructor(model, opts = {}) {
-    this.m = model; this.o = { expr: 9, sparse: 2, ident: 3, eye: 5, turn: 14, focal: 400, fine: 6, fineT: 0, gap: 4, temporal: 0, turnT: 0, ...opts };
+    this.m = model; this.o = { expr: 9, sparse: 2, ident: 3, real: .8, eye: 5, turn: 14, focal: 400, fine: 6, fineT: 0, gap: 4, temporal: 0, turnT: 0, ...opts };
     const L = this.L = model.lm.length, lm = model.lm, sk = model.skin; this.pairs = findPairs(model); const W = this.W = (L * 2 + this.pairs.length * 2 + 3) & ~3;
     this.B = new Float64Array(L * 3); this.E = new Float64Array(model.nE * L * 3); this.I = new Float64Array(model.nI * L * 3);
     const inv = new Map(); lm.forEach((v, l) => { if (!inv.has(v)) inv.set(v, []); inv.get(v).push(l); });
@@ -182,9 +182,10 @@ export class Solver {
         for (let u = 0; u < n; u++) { const row = (nF + u) * N; let s = K.g[nF + u]; for (let i = 0; i < a; i++) s -= K.H[row + act[i]] * y[i]; g[u] += s; for (let v = 0; v <= u; v++) { let h = K.H[row + nF + v]; const Xv = Xs[v]; for (let i = 0; i < a; i++) h -= K.H[row + act[i]] * Xv[i]; H[u * n + v] += h; } }
         back.push({ act, y, Xs });
       });
-      const F = frames.length, lam = this.o.ident ** 2 * F ** .5; for (let k = 0; k < nI; k++) { H[k * n + k] += lam; g[k] -= lam * this.id[k]; }
+      const R_ = this.o.real && m.people ? 30 : 6, F = frames.length, lam = this.o.ident ** 2 * F ** .5, R = this.o.real && m.people; if (R) { const l = lam * this.o.real, d = Float64Array.from(this.id, (x, i) => x - R.mu[i]); for (let k = 0; k < nI; k++) { let s = 0; for (let j = 0; j < nI; j++) s += R.P[k * nI + j] * d[j]; g[k] -= l * s; for (let j = 0; j <= k; j++) H[k * n + j] += l * R.P[k * nI + j]; } } // stay close to how real heads vary
+      else for (let k = 0; k < nI; k++) { H[k * n + k] += lam; g[k] -= lam * this.id[k]; }
       const lf = Math.log(cams[0].f / cams[0].f0), wf = focal ? this.o.focal ** 2 * F : 1e12; H[n * n - 1] += wf; g[nI] -= wf * lf;
-      const d = cholSolve(H, g, n), id = this.id.slice(), df = Math.max(-.15, Math.min(.15, d[nI])); for (let k = 0; k < nI; k++) id[k] = Math.max(-6, Math.min(6, id[k] + d[k]));
+      const d = cholSolve(H, g, n), id = this.id.slice(), df = Math.max(-.15, Math.min(.15, d[nI])); for (let k = 0; k < nI; k++) id[k] = Math.max(-R_, Math.min(R_, id[k] + d[k]));
       frames.forEach((fr, f) => { const { act, y, Xs } = back[f], s = new Float64Array(nF); act.forEach((i, a) => { let v = y[a]; for (let c = 0; c < nI; c++) v -= Xs[c][a] * d[c]; s[i] = v - Xs[nI][a] * df; }); this.apply(fr, s); });
       if (focal) for (const c of uniq) c.f *= Math.exp(df); this.setIdentity(id); frames.forEach((fr, f) => this.step(fr, obs[f], cams[f], { iters: 1 }));
       onProgress && onProgress((q + 1) / rounds);

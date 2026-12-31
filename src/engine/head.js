@@ -25,6 +25,14 @@ export function matToAxis(m) {
   return [(m[7] - m[5]) * s, (m[2] - m[6]) * s, (m[3] - m[1]) * s];
 }
 
+/** What real heads look like in these numbers: their average, how the numbers vary together, and a pool of plausible people. See tools/prep_people.py. */
+async function loadPeople() {
+  const [j, b] = await Promise.all([fetch('/figure/people.json').then(r => r.json()), fetch('/figure/people.bin').then(r => r.arrayBuffer())]), n = j.n, mu = new Float32Array(b, 0, n), sc = new Float32Array(b, n * 4, n), T = n * (n + 1) / 2, tri = new Int16Array(b, n * 8, T), raw = new Int16Array(b, n * 8 + T * 2, j.pool * n), P = new Float64Array(n * n); for (let i = 0, k = 0; i < n; i++) for (let c = 0; c <= i; c++, k++) P[i * n + c] = P[c * n + i] = tri[k] * j.ps;
+  const get = i => Float32Array.from({ length: n }, (_, k) => raw[i * n + k] * sc[k]);
+  /** A new person: two or three neighbours from one group blended, with their own differences kept lively. */
+  const fresh = (g = Math.random() * j.groups.length | 0) => { const a = get(g * j.per + (Math.random() * j.per | 0)), c = get(g * j.per + (Math.random() * j.per | 0)), t = .2 + Math.random() * .3, k = 1.12 / Math.hypot(1 - t, t); return { id: a.map((x, i) => mu[i] + ((x - mu[i]) * (1 - t) + (c[i] - mu[i]) * t) * (.55 + .45 * k)), group: j.groups[g] }; };
+  return { n, mu, P, get, fresh, groups: j.groups, far: id => { let s = 0; for (let i = 0; i < n; i++) for (let c = 0; c < n; c++) s += (id[i] - mu[i]) * P[i * n + c] * (id[c] - mu[c]); return Math.sqrt(s / n); } };
+}
 export class HeadModel {
   constructor(meta, buffer) {
     Object.assign(this, { nV: meta.nV, groups: meta.groups, exprNames: meta.expr, identNames: meta.ident, regionNames: meta.regions });
@@ -51,7 +59,7 @@ export class HeadModel {
   static async load(base = '/data/', tell) {
     const big = async u => { const r = await fetch(u), all = 10470863; if (!r.ok) throw new Error('head ' + r.status); if (!r.body || !tell) return r.arrayBuffer(); const o = new Uint8Array(all), q = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await q.read(); if (done) break; if (n + value.length > all) throw new Error('head size'); o.set(value, n); n += value.length; tell(n / all); } if (n !== all) throw new Error('head size'); return o.buffer; };
     const [m, b, ao] = await Promise.all([fetch(base + 'head.json?v=2').then(r => r.json()), big(base + 'head.bin?v=2').catch(() => fetch(base + 'head.bin?v=2').then(r => r.arrayBuffer())), fetch('/head_ao.bin?v=1').then(r => r.arrayBuffer())]);
-    const h = new HeadModel(m, b); h.ao = new Uint8Array(ao); return h;
+    const h = new HeadModel(m, b); h.ao = new Uint8Array(ao); try { h.people = await loadPeople(); } catch { } return h;
   }
   /** Neutral shape for identity coefficients; optional per-vertex sculpt offsets. */
   neutral(id, sculpt, out = new Float32Array(this.nV * 3)) {

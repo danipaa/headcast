@@ -40,7 +40,7 @@ ivec2 cellOf(float v) { int i = int(v + .5); return ivec2(i % ${TW}, i / ${TW});
 varying vec2 vC; varying vec4 vB; varying vec3 vR; varying float vGlow, vCav; uniform vec3 uLine, uGlowC, uRimC, uScanC; uniform float uThin, uBold, uW, uFade, uWire, uCav, uRim, uScan, uSeed;
 float grain(vec3 p) { p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
-${skin ? 'float nk = vR.y - .112 - .16 * max(0., -vR.z - .02) + .1 * max(0., abs(vR.x) - .06); if (uFade > .5 && nk < .052) { float g = grain(floor(vR * 1300.) + uSeed); if (g > smoothstep(-.012, .052, nk)) discard; }' : ''}
+${skin ? 'float nk = vR.y - .112 - .16 * max(0., -vR.z - .02) + .1 * max(0., abs(vR.x) - .06); if (uFade > .5 && nk < .052) { float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed * 5.588, vec2(.06711056, .00583715)))); if (g > smoothstep(-.012, .052, nk)) discard; }' : ''}
 float line = 0.; ${lines ? `{ vec2 gx = vec2(length(vec2(dFdx(vC.x), dFdy(vC.x))), length(vec2(dFdx(vC.y), dFdy(vC.y)))) + 1e-6;
 vec4 d = vec4(vC.y / gx.y, (1. - vC.x) / gx.x, (1. - vC.y) / gx.y, vC.x / gx.x); float px = 1. / max(gx.x, gx.y);
 float thin = 1. - smoothstep(uW - .5, uW + .5, min(min(d.x, d.y), min(d.z, d.w))); vec4 g4 = sqrt(dFdx(vB) * dFdx(vB) + dFdy(vB) * dFdy(vB)) + 1e-5, b = 1. - smoothstep(vec4(uW * 1.2 - .45), vec4(uW * 1.2 + .6), abs(vB - .5) / g4); b *= smoothstep(vec4(.0004), vec4(.0016), g4 * px);
