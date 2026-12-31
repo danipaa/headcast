@@ -36,3 +36,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+------------------------------------------------------------------------
+Ideas studied for the hair, beards and skin (no files or data from them are included):
+mesh-2-hair (vibegameengine, MIT), humanoit (azakhary, code MIT), MetahumanMaker (MIT).
+Two-layer skin colour and surface cells follow Nobody (EddizEge, MIT), credited above.
+Skin detail from a photo is Headcast's own method. No code or data from NextFace or the Basel Face Model is used.

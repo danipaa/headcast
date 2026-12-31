@@ -1,6 +1,6 @@
 import { Groomer } from './groom.js';
 // Finished hair is kept in the browser, packed to about a third of its size, so a style you have used before opens at once.
-const VER = 'h8', KEEP = 8; let g, dbp;
+const VER = 'h9', KEEP = 8; let g, dbp;
 const db = () => dbp ||= new Promise((r, j) => { const q = indexedDB.open('headcast-hair', 1); q.onupgradeneeded = () => q.result.createObjectStore('g'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
 const ask = async (mode, f) => { const s = (await db()).transaction('g', mode).objectStore('g'); return new Promise((r, j) => { const q = f(s); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }); };
 const pack = r => { const c = r.curve, m = c.length / 4, p = new Int16Array(m * 3), w = new Uint8Array(m); for (let i = 0; i < m; i++) { for (let k = 0; k < 3; k++) p[i * 3 + k] = Math.max(-32767, Math.min(32767, Math.round(c[i * 4 + k] * 40000))); w[i] = Math.round(Math.min(1, Math.max(0, c[i * 4 + 3])) * 255); } return { ...r, curve: null, p, w, at: Date.now() }; };
