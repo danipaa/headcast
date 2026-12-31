@@ -7,7 +7,8 @@ const gauss = (rows, sig) => { const R = Math.ceil(sig * 2.5), K = Array.from({ 
 function adaptive(rows, fps, slow, still, quick) { if (rows.length < 7) return rows; const s = gauss(rows, slow * fps / 30), l = filter(rows, fps > 24 ? 7 : 5), T = rows.length, n = rows[0].length; return rows.map((_, t) => { const o = new Float32Array(n), a = l[Math.max(0, t - 2)], b = l[Math.min(T - 1, t + 2)]; for (let i = 0; i < n; i++) { const v = Math.abs(b[i] - a[i]) * fps / 4, k = Math.min(1, Math.max(0, (v - still) / (quick - still))); o[i] = s[t][i] + (l[t][i] - s[t][i]) * k; } return o; }); }
 export function smoothTake({ rows, rot, trans, fine }, m, fps, amount = 1) {
   if (!amount || rows.length < 7) return { rows, rot, trans, fine }; const c01 = r => { for (let i = 0; i < r.length; i++) r[i] = Math.min(1, Math.max(0, r[i])); return r; };
-  const out = { rows: adaptive(rows, fps, 1.7 * amount, .25, 1.6).map(c01), rot: adaptive(rot, fps, 2 * amount, .08, .7), trans: adaptive(trans, fps, 2.4 * amount, .008, .08), fine: fine && gauss(fine, 1.8 * amount * fps / 30) };
+  const calm = adaptive(rows, fps, 1.7 * amount, .25, 1.6), quick = adaptive(rows, fps, .7 * amount, .08, .5), fast = m.exprNames.map(n => /lip|jaw|mouth|tongue|chin|eyes_closed/.test(n)); // speech and blinks are quick: they keep their edges
+  const out = { rows: calm.map((r, t) => c01(r.map((v, i) => fast[i] ? quick[t][i] : v))), rot: adaptive(rot, fps, 2 * amount, .08, .7), trans: adaptive(trans, fps, 2.4 * amount, .008, .08), fine: fine && gauss(fine, 1.8 * amount * fps / 30) };
   // A blink that nearly closes is a blink: stretch the top end so lids meet.
   for (const s of ['l', 'r']) { const i = m.exprIndex['eyes_closed_' + s]; for (const r of out.rows) if (r[i] > .62) r[i] = Math.min(1, r[i] + (r[i] - .62) * .75); } return out;
 }

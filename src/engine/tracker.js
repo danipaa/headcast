@@ -13,7 +13,9 @@ export class Tracker {
   constructor() { this.k = 0; this.cv = new OffscreenCanvas(S, S); this.cx = this.cv.getContext('2d'); }
   async detect(src) { const bmp = await createImageBitmap(src); return this.lanes[0].call('detect', { bmp }, [bmp]); }
   /** Crop on this thread, infer on the next free lane. */
-  track(src, box) { const k = S / box.size, { cx } = this; cx.fillStyle = '#000'; cx.fillRect(0, 0, S, S); cx.imageSmoothingQuality = 'high'; cx.setTransform(k, 0, 0, k, -box.x * k, -box.y * k); cx.drawImage(src, 0, 0); cx.setTransform(1, 0, 0, 1, 0, 0); const bmp = this.cv.transferToImageBitmap(), l = this.lanes.reduce((a, b) => b.q.size < a.q.size ? b : a); return l.call('track', { bmp, box, cut: true }, [bmp]); }
+  async track(src, box) { const a = await this.pass(src, box); if (!this.careful) return a; const j = box.size * .035, b = await this.pass(src, { x: box.x - j * 1.7, y: box.y - j * .6, size: box.size + j * 2 }); if (Math.abs((b.spread ?? 1) - (a.spread ?? 1)) > 6) return a; const p = a.p.slice(); for (let i = 0; i < p.length; i++) { const wa = 1 / Math.max(.3, a.s ? a.s[i >> 1] : 1) ** 2, wb = 1 / Math.max(.3, b.s ? b.s[i >> 1] : 1) ** 2; p[i] = (a.p[i] * wa + b.p[i] * wb) / (wa + wb); } return { ...a, p }; }
+  /** One look at one crop. */
+  pass(src, box) { const k = S / box.size, { cx } = this; cx.fillStyle = '#000'; cx.fillRect(0, 0, S, S); cx.imageSmoothingQuality = 'high'; cx.setTransform(k, 0, 0, k, -box.x * k, -box.y * k); cx.drawImage(src, 0, 0); cx.setTransform(1, 0, 0, 1, 0, 0); const bmp = this.cv.transferToImageBitmap(), l = this.lanes.reduce((a, b) => b.q.size < a.q.size ? b : a); return l.call('track', { bmp, box, cut: true }, [bmp]); }
   /**
    * Track a whole clip. `frames` yields drawable canvases in order; results come back in order too.
    * Lanes run ahead using the newest known face box, and a frame whose face drifted out of its box is redone.

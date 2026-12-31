@@ -43,8 +43,8 @@ function boundedStep(H, g, n, x, lo, hi) {
 
 export class Solver {
   constructor(model, opts = {}) {
-    this.m = model; this.o = { expr: 9, sparse: 2, ident: 3, eye: 5, turn: 14, focal: 400, fine: 6, fineT: 0, temporal: 0, turnT: 0, ...opts };
-    const L = this.L = model.lm.length, W = this.W = (L * 2 + 3) & ~3, lm = model.lm, sk = model.skin;
+    this.m = model; this.o = { expr: 9, sparse: 2, ident: 3, eye: 5, turn: 14, focal: 400, fine: 6, fineT: 0, gap: 4, temporal: 0, turnT: 0, ...opts };
+    const L = this.L = model.lm.length, lm = model.lm, sk = model.skin; this.pairs = findPairs(model); const W = this.W = (L * 2 + this.pairs.length * 2 + 3) & ~3;
     this.B = new Float64Array(L * 3); this.E = new Float64Array(model.nE * L * 3); this.I = new Float64Array(model.nI * L * 3);
     const inv = new Map(); lm.forEach((v, l) => { if (!inv.has(v)) inv.set(v, []); inv.get(v).push(l); });
     for (let l = 0; l < L; l++) for (let c = 0; c < 3; c++) this.B[l * 3 + c] = model.base[lm[l] * 3 + c];
@@ -92,7 +92,7 @@ export class Solver {
     for (let k = 0; k < m.nE; k++) { const w = fr.w[k]; if (!w) continue; const o = k * L * 3; for (const l of this.eNZ[k]) { const i = l * 3; X[i] += w * E[o + i]; X[i + 1] += w * E[o + i + 1]; X[i + 2] += w * E[o + i + 2]; } }
     for (let k = 0, D = this.D; k < this.nD; k++) { const w = fr.d[k], o = k * L * 3; if (w) for (let i = 0; i < L * 3; i++) X[i] += w * D[o + i]; }
     const eR = [null, rodrigues(-fr.eyes[1], fr.eyes[0], 0), rodrigues(-fr.eyes[3], fr.eyes[2], 0)], H = fr.H, R = fr.R, RH = mul3(R, H);
-    const r = new Float64Array(this.W), P = new Float64Array(L * 6), Y = new Float64Array(L * 3), Z = new Float64Array(L * 3), Q = new Float64Array(L * 3), M = new Float64Array(L * 9);
+    const r = new Float64Array(this.W), P = new Float64Array(L * 6), Y = new Float64Array(L * 3), Z = new Float64Array(L * 3), Q = new Float64Array(L * 3), M = new Float64Array(L * 9), K = new Float64Array(L + this.pairs.length), U = new Float64Array(L * 2);
     const dx = J[3] - J[0], dy = J[4] - J[1], dz = J[5] - J[2]; let err = 0;
     for (let l = 0; l < L; l++) {
       const i = l * 3, e = eye[l]; let x = X[i], y = X[i + 1], z = X[i + 2];
@@ -104,10 +104,12 @@ export class Solver {
       Y[i] = rx; Y[i + 1] = ry; Y[i + 2] = rz; for (let k = 0; k < 9; k++) M[l * 9 + k] = u * R[k] + w * RH[k];
       const px = rx + J[0] + fr.t[0], py = ry + J[1] + fr.t[1], d = Math.max(-(rz + J[2] + fr.t[2]), 0.05);
       const s = obs.s ? Math.max(obs.s[l], .7) : 1, eu = obs.p[l * 2] - (cam.cx + cam.f * px / d), ev = obs.p[l * 2 + 1] - (cam.cy - cam.f * py / d), er = Math.hypot(eu, ev);
-      err += er; const h = 2.5 * s, k = (er > h ? Math.sqrt(h / er) : 1) / s, g = cam.f / d * k;
+      err += er; const h = 2.5 * s, k = (er > h ? Math.sqrt(h / er) : 1) / s, g = cam.f / d * k; K[l] = k; U[l * 2] = eu; U[l * 2 + 1] = ev;
       r[l * 2] = eu * k; r[l * 2 + 1] = ev * k; P[l * 6] = g; P[l * 6 + 2] = g * px / d; P[l * 6 + 4] = -g; P[l * 6 + 5] = -g * py / d;
     }
-    return { Y, Z, Q, M, RH, r, P, err: err / L };
+    // How far apart two points are says more about a mouth or a lid than where each one is: head pose and shape errors cancel out.
+    this.pairs.forEach(([a, b, w], i) => { const o = L * 2 + i * 2, x = U[a * 2] - U[b * 2], y = U[a * 2 + 1] - U[b * 2 + 1], e = Math.hypot(x, y), q = w * this.o.gap * (e > 4 ? Math.sqrt(4 / e) : 1); K[this.L + i] = q; r[o] = x * q; r[o + 1] = y * q; });
+    return { Y, Z, Q, M, RH, r, P, K, err: err / L };
   }
   columns(fr, lin, { id = false, focal = false } = {}) {
     const { L, m, E, I } = this, { Y, Z, Q, M, P, RH } = lin, R = fr.R, nI = id ? m.nI : 0, n = NP + m.nE + nI + (focal ? 1 : 0), W = this.W, C = jac(n, W);
@@ -123,13 +125,15 @@ export class Solver {
     for (let k = 0; k < m.nE; k++) for (const l of this.eNZ[k]) { const o = (k * L + l) * 3; mv(NP + k, l, E[o], E[o + 1], E[o + 2]); }
     for (let k = 0; k < nI; k++) for (let l = 0; l < L; l++) { const o = (k * L + l) * 3; mv(NP + m.nE + k, l, I[o], I[o + 1], I[o + 2]); }
     if (focal) for (let l = 0, c = n - 1, J = this.J; l < L; l++) { C[c * W + l * 2] = P[l * 6] * (Y[l * 3] + J[0] + fr.t[0]); C[c * W + l * 2 + 1] = P[l * 6 + 4] * (Y[l * 3 + 1] + J[1] + fr.t[1]); }
-    return { C, n };
+    this.link(C, n, lin.K); return { C, n };
   }
+  /** Rows for the distances between paired points. */
+  link(C, n, K) { const { L, W, pairs } = this; pairs.forEach(([a, b], i) => { const o = L * 2 + i * 2, q = K[this.L + i], u = q / K[a], v = q / K[b]; for (let c = 0; c < n; c++) { const p = c * W; C[p + o] = C[p + a * 2] * u - C[p + b * 2] * v; C[p + o + 1] = C[p + a * 2 + 1] * u - C[p + b * 2 + 1] * v; } }); }
   /** Linear pass over the fine shapes with everything else held. */
   fineStep(fr, obs, cam, prev) {
-    const { nD, L, D, o } = this; if (!nD || !o.fine) return; const { M, P, r } = this.linearize(fr, obs, cam), W = this.W, C = jac(nD, W);
+    const { nD, L, D, o } = this; if (!nD || !o.fine) return; const { M, P, r, K } = this.linearize(fr, obs, cam), W = this.W, C = jac(nD, W);
     for (let k = 0; k < nD; k++) for (let l = 0; l < L; l++) { const i = (k * L + l) * 3, x = D[i], y = D[i + 1], z = D[i + 2]; if (!x && !y && !z) continue; const q = l * 9, p = l * 6, a = M[q] * x + M[q + 1] * y + M[q + 2] * z, b = M[q + 3] * x + M[q + 4] * y + M[q + 5] * z, c = M[q + 6] * x + M[q + 7] * y + M[q + 8] * z; C[k * W + l * 2] = P[p] * a + P[p + 2] * c; C[k * W + l * 2 + 1] = P[p + 4] * b + P[p + 5] * c; }
-    const { H, g } = this.normal(C, nD, r); for (let k = 0; k < nD; k++) { H[k * nD + k] += o.fine ** 2; g[k] -= o.fine ** 2 * fr.d[k]; if (prev?.d && o.fineT) { H[k * nD + k] += o.fineT ** 2; g[k] -= o.fineT ** 2 * (fr.d[k] - prev.d[k]); } }
+    this.link(C, nD, K); const { H, g } = this.normal(C, nD, r); for (let k = 0; k < nD; k++) { H[k * nD + k] += o.fine ** 2; g[k] -= o.fine ** 2 * fr.d[k]; if (prev?.d && o.fineT) { H[k * nD + k] += o.fineT ** 2; g[k] -= o.fineT ** 2 * (fr.d[k] - prev.d[k]); } }
     const d = cholSolve(H, g, nD); for (let k = 0; k < nD; k++) fr.d[k] = Math.max(-4, Math.min(4, fr.d[k] + d[k]));
   }
   normal(C, n, r) {
@@ -203,4 +207,16 @@ export function smoothClip(rows, amount = 1) {
   if (!amount || rows.length < 5) return rows;
   const K = [-3, 12, 17, 12, -3].map(x => x / 35), n = rows[0].length, T = rows.length;
   return rows.map((r, t) => { const o = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let k = -2; k <= 2; k++) s += K[k + 2] * rows[Math.min(T - 1, Math.max(0, t + k))][i]; o[i] = r[i] + (s - r[i]) * amount; } return o; });
+}
+
+/** Landmark pairs that open and close: inner lips, mouth corners, eyelids. [upper, lower, weight] */
+export function findPairs(m) {
+  const { lm, base: B } = m, P = l => [0, 1, 2].map(c => B[lm[l] * 3 + c] * 1000), ul = m.region('upper_lip'), ll = m.region('lower_lip'), out = [], L = lm.length, pts = Array.from({ length: L }, (_, l) => P(l)), up = [], lo = [];
+  for (let l = 0; l < L; l++) { const z = pts[l][2]; if (z < 90) continue; if (ul[lm[l]] > 127) up.push(l); else if (ll[lm[l]] > 127) lo.push(l); }
+  const inner = (A, x, s) => { let b = -1, q = 1e9; for (const l of A) { const d = Math.abs(pts[l][0] - x); if (d > 3) continue; const v = pts[l][1] * s + d * .5; if (v < q) { q = v; b = l; } } return b; };
+  const seen = new Set(); for (let x = -18; x <= 18; x += 4) { const a = inner(up, x, 1), b = inner(lo, x, -1); if (a >= 0 && b >= 0 && !seen.has(a + '_' + b)) { seen.add(a + '_' + b); out.push([a, b, 1]); } }
+  const all = [...up, ...lo]; if (all.length) { const l = all.reduce((p, q) => pts[q][0] < pts[p][0] ? q : p), r = all.reduce((p, q) => pts[q][0] > pts[p][0] ? q : p); out.push([l, r, .8]); const t = up.reduce((p, q) => pts[q][1] - Math.abs(pts[q][0]) * .5 > pts[p][1] - Math.abs(pts[p][0]) * .5 ? q : p), b = lo.reduce((p, q) => pts[q][1] + Math.abs(pts[q][0]) * .5 < pts[p][1] + Math.abs(pts[p][0]) * .5 ? q : p); out.push([t, b, .7]); }
+  for (const s of [1, -1]) { const e = m.exprIndex['eyes_closed_' + (s > 0 ? 'l' : 'r')], mv = new Map(); for (let i = m.eOff[e]; i < m.eOff[e + 1]; i++) mv.set(m.eIdx[i], Math.hypot(m.eDel[i * 3], m.eDel[i * 3 + 1], m.eDel[i * 3 + 2]) * m.eScale[e] * 1000); const cx = m.base[0] * 0 + 31.5, near = []; for (let l = 0; l < L; l++) { const p = pts[l], sd = Math.sign([...mv.keys()].length ? B[[...mv.entries()].reduce((a, b) => b[1] > a[1] ? b : a)[0] * 3] : 1); if (p[0] * sd > 14 && p[0] * sd < 50 && Math.abs(p[1] - 302) < 13 && p[2] > 70 && m.skin[lm[l] * 4 + 2] < 128 && m.skin[lm[l] * 4 + 3] < 128) near.push([l, p, sd]); }
+    for (const dx of [-7, -2, 3, 8]) { let a = -1, b = -1, qa = 1e9, qb = 1e9; for (const [l, p, sd] of near) { const d = Math.abs(p[0] * sd - cx - dx); if (d > 3.5) continue; const h = mv.get(lm[l]) || 0; if (p[1] > 303.5 && h > 4) { const v = p[1] + d * .4; if (v < qa) { qa = v; a = l; } } if (p[1] < 301) { const v = -p[1] + d * .4; if (v < qb) { qb = v; b = l; } } } if (a >= 0 && b >= 0) out.push([a, b, .8]); } }
+  return out;
 }
