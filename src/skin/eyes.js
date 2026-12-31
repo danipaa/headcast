@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 /** Iris and sclera drawn as fibres and vessels. The chart is a disc centred on the pupil. */
 export function realEye(rgb, ri = .2, rp = .08, S = 1024) {
+  { const l = rgb[0] * .3 + rgb[1] * .55 + rgb[2] * .15; rgb = rgb.map(x => l + (x - l) * .68); } // real irises are greyer than we remember
   const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), C = S / 2, R = ri * S, P = Math.min(rp * S, R * .4); let s = 23; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, col = (k, a = 1, w = 0) => `rgba(${rgb.map(x => Math.min(255, x * k + w) | 0).join()},${a})`, rg = (a, b, st) => { const q = g.createRadialGradient(C, C, a, C, C, b); st.forEach(([o, v]) => q.addColorStop(o, v)); return q; };
   g.fillStyle = rg(R * .9, S * .5, [[0, '#cbc0b4'], [.3, '#c0aea2'], [.6, '#ad8d81'], [1, '#8f5e55']]); g.fillRect(0, 0, S, S);
   g.lineCap = 'round'; for (let k = 0; k < 90; k++) { let a = rnd() * 6.283, r = S * (.47 + rnd() * .05), w = 1.1 + rnd() * 1.6; g.strokeStyle = `rgba(${170 + rnd() * 30 | 0},${48 + rnd() * 34 | 0},${44 + rnd() * 24 | 0},${.09 + rnd() * .2})`; g.beginPath(); g.moveTo(C + Math.cos(a) * r, C + Math.sin(a) * r); const end = R * (1.25 + rnd() * .9); while (r > end) { r -= 7 + rnd() * 6; a += (rnd() - .5) * .07; g.lineTo(C + Math.cos(a) * r, C + Math.sin(a) * r); } g.lineWidth = w; g.stroke(); }

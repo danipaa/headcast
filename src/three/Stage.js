@@ -148,7 +148,7 @@ void main() { float r = length(vW.xz), k = max(ln(vW.x * 10., .5), ln(vW.z * 10.
   /** One more sample of a still picture: the camera moves by a fraction of a pixel and the grain is drawn anew. */
   refine(n) { const r = this.r, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.jit(n, () => r.render(this.scene, this.cam)); r.shadowMap.autoUpdate = au; this.lens.blend(n); }
   jit(n, f) { const c = this.r.domElement, e = this.cam.projectionMatrix.elements, a = e[8], b = e[9], h = (i, q) => { let f = 1, x = 0; while (i) { f /= q; x += f * (i % q); i = Math.floor(i / q); } return x - .5; }; e[8] += 2 * h(n, 2) / c.width; e[9] += 2 * h(n, 3) / c.height; this.seed(n); f(); e[8] = a; e[9] = b; this.seed(0); }
-  seed(n) { const x = n * 17.31 % 97; this.sf.u.uSeed.value = x; if (this.hair) this.hair.u.uSeed.value = x; }
+  seed(n) { const x = n * 17.31 % 97; this.sf.u.uSeed.value = x; this.sf.u.uTurn.value = n * .61803399 % 1; if (this.hair) this.hair.u.uSeed.value = x; }
   shift() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, [l, r, t, b] = this.camView ? [0, 0, 0, 0] : this.ins || [0, 0, 0, 0]; this.cam.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); this.ru.uC.value.set((w + l - r) / 2 / w, (h + b - t) / 2 / h); }
   resize() { this.stir(); const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1; this.r.setSize(w, h); const D = this.r.getPixelRatio(); this.ru.uD.value = D; this.ru.uR.value.set(w * D, h * D); this.shift(); this.cam.aspect = w / h; if (this.camView) { const c = this.camView, k = Math.min(w / c.w, h / c.h); this.cam.fov = 2 * Math.atan(h / k / 2 / c.f) * 180 / Math.PI; } this.cam.updateProjectionMatrix(); }
   /* ---------- input: posing, transforms and sculpting ---------- */
