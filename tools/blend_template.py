@@ -39,7 +39,7 @@ def mat(n, col=None, rough=.5, pics=None, sss=0, **kw):
         if sock == 'Normal': nm = t.nodes.new('ShaderNodeNormalMap'); nm.location = (-300, -300); t.links.new(i.outputs[0], nm.inputs['Color']); t.links.new(nm.outputs[0], P.inputs['Normal'])
         else: t.links.new(i.outputs[0], P.inputs[sock])
     return m
-MH = {'skin': mat('Skin', pics={'head_color': 'Base Color', 'head_roughness': 'Roughness', 'head_normal': 'Normal'}, sss=.35, **{'Coat Weight': .08}), 'eye': mat('Eye', rough=.18, pics={'eye_color': 'Base Color'}), 'cornea': mat('Cornea', (.99, .98, .97), 0.02, **{'Transmission Weight': 1, 'IOR': 1.376}), 'teeth': mat('Teeth', (.72, .63, .48), .22, sss=.1), 'gums': mat('Gums', (.39, .061, .049), .3, sss=.2), 'tongue': mat('Tongue', (.398, .081, .069), .4, sss=.2)}
+MH = {'skin': mat('Skin', pics={'head_color': 'Base Color', 'head_roughness': 'Roughness', 'head_normal': 'Normal'}, sss=.35, **{'Coat Weight': .08, 'Coat Roughness': .38}), 'eye': mat('Eye', rough=.18, pics={'eye_color': 'Base Color'}), 'cornea': mat('Cornea', (.99, .98, .97), 0.02, **{'Transmission Weight': 1, 'IOR': 1.376}), 'teeth': mat('Teeth', (.72, .63, .48), .22, sss=.1), 'gums': mat('Gums', (.39, .061, .049), .3, sss=.2), 'tongue': mat('Tongue', (.398, .081, .069), .4, sss=.2)}
 MB = mat('Body skin', pics={'body_color': 'Base Color', 'body_roughness': 'Roughness', 'body_normal': 'Normal'}, sss=.35); MT = mat('Top cloth', (.391, .402, .379), .92, **{'Sheen Weight': .3}); ML = mat('Bottom cloth', (.0241, .0343, .0514), .92, **{'Sheen Weight': .3})
 hm = bpy.data.materials.new('Hair'); hm.use_nodes = True; t = hm.node_tree; t.nodes.remove(next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED')); hb = t.nodes.new('ShaderNodeBsdfHairPrincipled'); hb.inputs['Color'].default_value = (.0233, .0101, .0061, 1); V3['Hair'] = (.0233, .0101, .0061, 1); hb.inputs['Roughness'].default_value = .28; t.links.new(hb.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0]); hm.diffuse_color = (.05, .03, .02, 1)
 # ---- meshes
@@ -79,7 +79,7 @@ for b in ('neck', 'head', 'left_eye', 'right_eye'):
     for f in (1, 2): p.keyframe_insert('rotation_quaternion', frame=f)
 for p in rig.pose.bones: p.rotation_mode = 'QUATERNION'
 # ---- strands
-NS, KS = 16000, 10; cu = bpy.data.hair_curves.new('Hair'); cu.add_curves([KS] * NS); hair = bpy.data.objects.new('Hair', cu); C.objects.link(hair); cu.materials.append(hm); hair.parent = rig; hair.parent_type = 'BONE'; hair.parent_bone = 'head'
+NS, KS = 44000, 10; cu = bpy.data.hair_curves.new('Hair'); cu.add_curves([KS] * NS); hair = bpy.data.objects.new('Hair', cu); C.objects.link(hair); cu.materials.append(hm); hair.parent = rig; hair.parent_type = 'BONE'; hair.parent_bone = 'head'
 at = cu.attributes.get('radius') or cu.attributes.new('radius', 'FLOAT', 'POINT')
 # ---- room
 def lamp(n, loc, e, size, col):
