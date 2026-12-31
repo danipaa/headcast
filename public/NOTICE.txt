@@ -3,6 +3,7 @@ Headcast by Daxator.
 This site includes material from GNM (Generative aNthropometric Model), Copyright 2026 Google LLC,
 licensed under the Apache License 2.0: https://github.com/google/GNM
 - data/head.bin and data/body.bin: repackaged and quantised from gnm_openxr_head.npz, gnm_head.npz and gnm_body.npz (modified)
+- figure/people.bin and the built-in people: head shapes drawn from GNM's identity sampler, converted to this site's head controls (modified)
 - figure/figure.bin, figure/drape.bin and blend/template.bin: built from the GNM head and body models, with our own poses, clothes and rig (modified)
 - models/glr_head_small.tflite: GNM Landmarks Regressor, edge preset (unmodified)
 - models/glr_head_small.onnx: the same weights converted to ONNX with 16-bit storage (modified)
