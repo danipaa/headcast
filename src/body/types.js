@@ -7,7 +7,7 @@ export const TYPES = {
   Heavy: { Height: 0, Shoulders: 1, Chest: 14, Bust: 1, Waist: 24, Belly: 4, Hips: 15, Thighs: 9, Calves: 3, Arms: 6, Neck: 4 }
 };
 export const RANGE = { Height: [-25, 28], Shoulders: [-5, 7], Chest: [-16, 24], Bust: [-2, 6], Waist: [-22, 40], Belly: [-3, 8], Hips: [-14, 26], Thighs: [-12, 16], Calves: [-6, 8], Arms: [-7, 11], Neck: [-6, 7], Muscle: [0, 2] };
-export const TOPS = { 'Tank top': { sleeve: -.012, collar: .112, hem: .1 }, 'T-shirt': { sleeve: .15, collar: .072, hem: .085 }, 'Long sleeve': { sleeve: .515, collar: .071, hem: .085 }, 'Polo neck': { sleeve: .515, collar: .058, hem: .085 } }, BOTTOMS = { Shorts: { leg: .27 }, 'Long shorts': { leg: .42 }, Trousers: { leg: .79 } };
+export const TOPS = { 'Tank top': { sleeve: -.03, collar: .1, hem: .085 }, 'T-shirt': { sleeve: .15, collar: .072, hem: .085 }, 'Long sleeve': { sleeve: .515, collar: .071, hem: .085 }, 'Polo neck': { sleeve: .515, collar: .058, hem: .085 } }, BOTTOMS = { Shorts: { leg: .27 }, 'Long shorts': { leg: .42 }, Trousers: { leg: .79 } };
 export const POSES = ['Relaxed', 'At ease', 'Hands on hips', 'Walking', 'Arms open', 'Waving', 'A pose', 'T pose'];
 export const BODY = { type: 'Average', cm: {}, pose: 'Relaxed', top: 'T-shirt', bottom: 'Trousers', topColor: '#a8aaa6', bottomColor: '#2b3440', loose: 1, guess: true };
 /** A guess at the build that goes with a face: fuller cheeks, jaw and neck lean to a heavier body, a wide jaw on a lean face to a broader one. */
