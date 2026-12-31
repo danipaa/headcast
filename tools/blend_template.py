@@ -4,7 +4,7 @@ import warnings; warnings.simplefilter('ignore')
 import bpy, json, sys, gzip, numpy as np, os, struct
 R = '/home/claude/headcast/public/data/'; OUT = '/home/claude/headcast/public/blend/'; os.makedirs(OUT, exist_ok=True); T = {'f4': 'f4', 'i2': 'i2', 'u2': 'u2', 'u1': 'u1', 'i1': 'i1', 'u4': 'u4'}
 def load(n):
-    j = json.load(open(R + n + '.json')); b = open(R + n + '.bin', 'rb').read(); return j, lambda k: np.frombuffer(b, T[j['arrays'][k]['t']], j['arrays'][k]['n'], j['arrays'][k]['o'])
+    j = json.load(open((R if n == 'head' else R.replace('/data/', '/figure/')) + n + '.json')); b = open((R if n == 'head' else R.replace('/data/', '/figure/')) + n + '.bin', 'rb').read(); return j, lambda k: np.frombuffer(b, T[j['arrays'][k]['t']], j['arrays'][k]['n'], j['arrays'][k]['o'])
 hj, H = load('head'); fj, F = load('figure'); bz = lambda a: np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1) # three's Y up to Blender's Z up
 nV = hj['nV']; hp = bz(H('base').reshape(-1, 3)); hq = H('vquads').reshape(-1, 4).astype(int); hr = H('quads').reshape(-1, 4).astype(int); huv = H('uv').reshape(-1, 2); bp = bz(F('rest').reshape(-1, 3)); bq = F('quads').reshape(-1, 4).astype(int); buv = F('uv').reshape(-1, 2) / 65535.
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; C = S.collection; S.name = 'Headcast'
