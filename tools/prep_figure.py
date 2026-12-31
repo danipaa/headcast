@@ -12,11 +12,14 @@ def girth(v, y, mask, t=.012):
     p = v[mask & (np.abs(v[:, 1] - y) < t)][:, [0, 2]]; return ConvexHull(p).area
 def limb(v, jp, a, b, f, mask, t=.014):
     p, q = jp[ji(a)], jp[ji(b)]; d = q - p; L = np.linalg.norm(d); d = d / L; r = v - p; s = r @ d; m = mask & (np.abs(s - f * L) < t); r = r[m]; u = np.cross(d, [0, 0, 1]); u /= np.linalg.norm(u); w = np.cross(d, u); return ConvexHull(np.c_[r @ u, r @ w]).area
-NAMES = ['Height', 'Shoulders', 'Chest', 'Bust', 'Waist', 'Belly', 'Hips', 'Thighs', 'Calves', 'Arms', 'Neck']
+NAMES = ['Height', 'Shoulders', 'Chest', 'Bust', 'Waist', 'Belly', 'Hips', 'Thighs', 'Calves', 'Arms', 'Neck', 'Leg length', 'Arm length', 'Forearms', 'Wrists', 'Ankles', 'Seat']
 hb = np.zeros(len(V), bool); hb[m] = True
+dist = lambda jp, a, b: np.linalg.norm(jp[ji(a)] - jp[ji(b)])
+back = lambda v, y: -v[torso & (np.abs(v[:, 1] - y) < .012)][:, 2].min()
 def meas(v, jp):
     l = v[:, 1].min(); h = np.ptp(v[:, 1]); y = lambda f: l + f * h; fr = lambda f, x0=.0, x1=.13: v[torso & (np.abs(v[:, 1] - y(f)) < .012) & (np.abs(v[:, 0]) < x1) & (np.abs(v[:, 0]) >= x0)][:, 2].max()
-    return np.array([h, abs(jp[ji('left_arm')][0] - jp[ji('right_arm')][0]), girth(v, y(.765), torso), fr(.725, .04) - fr(.655), girth(v, y(.625), torso), fr(.60) - fr(.70), girth(v, y(.525), torso), limb(v, jp, 'left_leg', 'left_knee', .25, sel('left_leg')), limb(v, jp, 'left_knee', 'left_foot', .3, sel('left_knee')), limb(v, jp, 'left_arm', 'left_elbow', .5, sel('left_arm')), girth(v, jp[ji('neck')][1] + .045, np.isin(top, [ji('neck'), ji('spine_3')]) & (np.abs(v[:, 0]) < .09))])
+    return np.array([h, abs(jp[ji('left_arm')][0] - jp[ji('right_arm')][0]), girth(v, y(.765), torso), fr(.725, .04) - fr(.655), girth(v, y(.625), torso), fr(.60) - fr(.70), girth(v, y(.525), torso), limb(v, jp, 'left_leg', 'left_knee', .25, sel('left_leg')), limb(v, jp, 'left_knee', 'left_foot', .3, sel('left_knee')), limb(v, jp, 'left_arm', 'left_elbow', .5, sel('left_arm')), girth(v, jp[ji('neck')][1] + .045, np.isin(top, [ji('neck'), ji('spine_3')]) & (np.abs(v[:, 0]) < .09)),
+        dist(jp, 'left_leg', 'left_knee') + dist(jp, 'left_knee', 'left_foot'), dist(jp, 'left_arm', 'left_elbow') + dist(jp, 'left_elbow', 'left_hand'), limb(v, jp, 'left_elbow', 'left_hand', .22, sel('left_elbow')), limb(v, jp, 'left_elbow', 'left_hand', .9, sel('left_elbow')), limb(v, jp, 'left_knee', 'left_foot', .88, sel('left_knee')), back(v, y(.525)) - back(v, y(.62))])
 comps = []; sig = np.linalg.norm(B.skeletal_pca_mapping, axis=0)
 for k in range(40): e = np.zeros(len(IN)); e[IN.index(f'body_{k:03d}')] = 1; comps.append(e)
 for pair in (['spine_1', 'spine_2', 'spine_3'], ['shoulder'], ['leg'], ['knee', 'foot'], ['arm'], ['elbow', 'hand']):

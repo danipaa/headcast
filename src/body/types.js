@@ -6,10 +6,13 @@ export const TYPES = {
   Petite: { Height: -14, Shoulders: -2.6, Chest: -8, Bust: 1.4, Waist: -11, Hips: -5, Thighs: -4, Calves: -2, Arms: -3, Neck: -3.5 }, Tall: { Height: 16, Shoulders: 1.4, Chest: -3, Waist: -8, Hips: -3, Thighs: -3, Arms: -1.5, Neck: -1, Muscle: .3 },
   Heavy: { Height: 0, Shoulders: 1, Chest: 14, Bust: 1, Waist: 24, Belly: 4, Hips: 15, Thighs: 9, Calves: 3, Arms: 6, Neck: 4 }
 };
-export const RANGE = { Height: [-25, 28], Shoulders: [-5, 7], Chest: [-16, 24], Bust: [-2, 6], Waist: [-22, 40], Belly: [-3, 8], Hips: [-14, 26], Thighs: [-12, 16], Calves: [-6, 8], Arms: [-7, 11], Neck: [-6, 7], Muscle: [0, 2] };
+export const RANGE = { Height: [-25, 28], Shoulders: [-5, 7], Chest: [-16, 24], Bust: [-2, 6], Waist: [-22, 40], Belly: [-3, 8], Hips: [-14, 26], Thighs: [-12, 16], Calves: [-6, 8], Arms: [-7, 11], Neck: [-6, 7], Muscle: [0, 2], 'Leg length': [-9, 11], 'Arm length': [-7, 8], Forearms: [-4, 6], Wrists: [-1.5, 2], Ankles: [-2.5, 3], Seat: [-3, 5] };
+// Two broad sliders on top of the tape measurements, each a recipe of centimetres.
+export const SEX = { Height: 5, Shoulders: 3, Chest: 5, Bust: -2.6, Waist: 5, Hips: -5, Thighs: -3.2, Arms: 1.8, Forearms: 1.4, Neck: 2.6, Seat: -1.2, Muscle: .35 }, FAT = { Chest: 8, Bust: .7, Waist: 17, Belly: 3.6, Hips: 11, Thighs: 7, Calves: 2.4, Arms: 4, Forearms: 1.2, Neck: 3, Ankles: .8, Seat: 1.6, Muscle: -.3 };
+export const total = b => { const o = { ...b.cm }; for (const [k, r] of [['sex', SEX], ['fat', FAT]]) if (b[k]) for (const n in r) o[n] = (o[n] || 0) + r[n] * b[k]; if (o.Muscle < 0) o.Muscle = Math.max(-.4, o.Muscle); return o; };
 export const TOPS = { 'Tank top': { sleeve: -.03, collar: .1, hem: .085 }, 'T-shirt': { sleeve: .15, collar: .072, hem: .085 }, 'Long sleeve': { sleeve: .515, collar: .071, hem: .085 }, 'Polo neck': { sleeve: .515, collar: .058, hem: .085 } }, BOTTOMS = { Shorts: { leg: .27 }, 'Long shorts': { leg: .42 }, Trousers: { leg: .79 } };
 export const POSES = ['Relaxed', 'At ease', 'Hands on hips', 'Walking', 'Arms open', 'Waving', 'A pose', 'T pose'];
-export const BODY = { type: 'Average', cm: {}, pose: 'Relaxed', top: 'T-shirt', bottom: 'Trousers', topColor: '#a8aaa6', bottomColor: '#2b3440', loose: 1, guess: true };
+export const BODY = { type: 'Average', cm: {}, pose: 'Relaxed', top: 'T-shirt', bottom: 'Trousers', topColor: '#a8aaa6', bottomColor: '#2b3440', loose: 1, sex: 0, fat: 0, guess: true };
 /** A guess at the build that goes with a face: fuller cheeks, jaw and neck lean to a heavier body, a wide jaw on a lean face to a broader one. */
 export function guess(m, N) {
   const B = m.base, pick = f => { const o = []; for (let v = 0; v < m.nV; v++) { const x = B[v * 3] * 1000, y = B[v * 3 + 1] * 1000, z = B[v * 3 + 2] * 1000; if (f(x, y, z)) o.push(v); } return o; };
